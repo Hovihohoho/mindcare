@@ -19,7 +19,7 @@ export function PushNavigationGate() {
       const mobileUrl = url === '/emotion'
         ? '/(tabs)/journal'
         : url === '/care-plan'
-          ? '/(tabs)/progress'
+          ? '/(tabs)/assessments'
           : url === '/health-connect'
             ? '/(tabs)/health-connect'
             : url;
