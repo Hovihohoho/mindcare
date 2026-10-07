@@ -27,6 +27,20 @@
 
 ## Yêu cầu phi chức năng
 
+### Reminder thích ứng theo giấc ngủ
+
+- Việc dùng thời điểm kết thúc phiên ngủ phải là opt-in và không thay thế quyền Health Connect của hệ điều hành.
+- Chỉ batch Health Connect có `SLEEP_SESSION` mới hoặc cập nhật mới được phát wake signal sau commit.
+- Notification capability phải kiểm tra phiên ngủ chính dài 3–16 giờ, signal không quá ba giờ, trạng thái reminder/check-in và chống gửi trùng theo ngày.
+- Giờ reminder người dùng chọn tiếp tục là fallback vì đồng hồ và Android background task không bảo đảm đồng bộ tức thời.
+
+### Thông báo benchmark vận động
+
+- Tổng thời lượng phiên vận động ghi nhận trong cửa sổ 7 ngày được so sánh với mốc CDC 150 phút hoạt động aerobic cường độ vừa mỗi tuần dành cho người lớn.
+- Chỉ tạo lời nhắc khi có phiên tập ở ít nhất 2 ngày khác nhau; thiếu bản ghi không được diễn giải là không vận động.
+- Nội dung phải nói rõ MindCare chưa xác định đầy đủ cường độ hoặc hoạt động ngoài thiết bị, không dùng kết quả như chẩn đoán hay mục tiêu điều trị.
+- Cooldown tối thiểu 7 ngày và dùng cùng cơ chế audit/chống gửi trùng của health benchmark alert.
+
 ### Bảo mật và riêng tư
 
 | ID | Yêu cầu |

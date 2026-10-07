@@ -8,6 +8,9 @@ export async function predictLatestPmdataStress(
 ): Promise<DatedStressPrediction | null> {
   const featureVector = await stressApi.features(token);
   if (featureVector.availableBaseFeatureCount < 1) return null;
+  const latest = await stressStorage.getLatest(userId);
+  if (latest?.featureDate === featureVector.featureDate
+      && latest.featureVersion === featureVector.featureVersion) return latest;
 
   const prediction = await stressApi.predict(token, featureVector);
   const datedPrediction: DatedStressPrediction = {

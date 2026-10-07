@@ -130,9 +130,24 @@ public class HealthMetricServiceImpl implements HealthMetricService {
                 saved.stream().map(HealthMetricEntity::getId).toList());
         syncRequestRepository.save(new HealthMetricSyncRequestEntity(userId, sourceType, key, requestHash, objectMapper.valueToTree(response)));
         if (accepted + updated > 0) {
-            eventPublisher.publishEvent(new HealthMetricsSynchronizedEvent(userId, accepted + updated));
+            eventPublisher.publishEvent(new HealthMetricsSynchronizedEvent(
+                    userId, accepted + updated, latestWakeSignal(saved, sourceType)));
         }
         return response;
+    }
+
+    private HealthMetricsSynchronizedEvent.WakeSignal latestWakeSignal(
+            List<HealthMetricEntity> changedMetrics,
+            String sourceType
+    ) {
+        if (!"HEALTH_CONNECT".equals(sourceType)) return null;
+        return changedMetrics.stream()
+                .filter(metric -> "SLEEP_SESSION".equals(metric.getMetricType()))
+                .filter(metric -> metric.getStartTime() != null && metric.getEndTime() != null)
+                .max(java.util.Comparator.comparing(HealthMetricEntity::getEndTime))
+                .map(metric -> new HealthMetricsSynchronizedEvent.WakeSignal(
+                        metric.getId(), metric.getStartTime(), metric.getEndTime()))
+                .orElse(null);
     }
 
     @Override
@@ -260,7 +275,25 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         }).toList();
         List<HealthBenchmarkSnapshot.Observation> restingHeartRates = observations(userId, "HEART_RATE", from, to, true);
         List<HealthBenchmarkSnapshot.Observation> oxygenSaturations = observations(userId, "SPO2", from, to, false);
-        return new HealthBenchmarkSnapshot(summaries, restingHeartRates, oxygenSaturations);
+        List<HealthBenchmarkSnapshot.Observation> exerciseSessions = sessionDurations(
+                userId, "EXERCISE_SESSION", from, to);
+        return new HealthBenchmarkSnapshot(summaries, restingHeartRates, oxygenSaturations, exerciseSessions);
+    }
+
+    private List<HealthBenchmarkSnapshot.Observation> sessionDurations(
+            UUID userId,
+            String type,
+            OffsetDateTime from,
+            OffsetDateTime to
+    ) {
+        return repository.findByUserIdAndMetricTypeAndDeletedAtIsNullAndRecordedAtGreaterThanEqualAndRecordedAtLessThanOrderByRecordedAtAsc(
+                        userId, type, from, to).stream()
+                .filter(metric -> metric.getStartTime() != null && metric.getEndTime() != null)
+                .map(metric -> new HealthBenchmarkSnapshot.Observation(
+                        metric.getRecordedAt(),
+                        BigDecimal.valueOf(Duration.between(metric.getStartTime(), metric.getEndTime()).toMinutes())))
+                .filter(observation -> observation.value().signum() > 0)
+                .toList();
     }
 
     private List<HealthBenchmarkSnapshot.Observation> observations(UUID userId, String type, OffsetDateTime from,

@@ -33,3 +33,9 @@ The `real-email` profile uses `smtp.gmail.com:587`, SMTP authentication, require
 Registration and verification-mail delivery run in one database transaction. If Gmail rejects the send immediately, registration is rolled back. An SMTP server may still accept a message for a syntactically valid but nonexistent mailbox and bounce it later; that pending account cannot activate or log in because nobody can receive its verification code.
 
 From the repository root, `run-all.ps1` honors `SPRING_PROFILES_ACTIVE=real-email` in `.env`. Use `-UseRealEmail` to force Gmail SMTP or `-UseMailpit` to force local Mailpit. Mailpit is started automatically when selected.
+
+## Adaptive wake reminders
+
+`DAILY_CHECK_IN` supports the optional `adaptiveWakeEnabled` flag. When enabled, Auth Service accepts a recent completed sleep-session signal from Emotion Service at `POST /api/auth/internal/reminders/wake-detected`. A valid main sleep session can trigger the daily check-in before the configured `localTime`; that time remains the fallback when wearable data is missing or delayed. Both paths use the same per-day idempotency key, so at most one reminder is sent.
+
+The internal endpoint requires `X-Internal-Secret`. Auth Service validates that the session lasted 3–16 hours and ended within the last three hours, but does not persist sleep timestamps.

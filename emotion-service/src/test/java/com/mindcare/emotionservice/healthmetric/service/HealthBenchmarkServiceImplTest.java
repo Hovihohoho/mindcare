@@ -82,6 +82,42 @@ class HealthBenchmarkServiceImplTest {
     }
 
     @Test
+    void warnsWhenRecordedExerciseSessionsRemainBelowWeeklyAdultGuideline() {
+        UUID userId = UUID.randomUUID();
+        OffsetDateTime now = OffsetDateTime.parse("2026-08-28T08:00:00Z");
+        when(metrics.getBenchmarkSnapshot(userId, 7)).thenReturn(new HealthBenchmarkSnapshot(
+                List.of(), List.of(), List.of(),
+                List.of(
+                        new HealthBenchmarkSnapshot.Observation(now.minusDays(2), BigDecimal.valueOf(35)),
+                        new HealthBenchmarkSnapshot.Observation(now, BigDecimal.valueOf(45)))));
+
+        var activity = service.evaluate(userId).stream()
+                .filter(item -> "EXERCISE_DURATION".equals(item.metricType()))
+                .findFirst().orElseThrow();
+
+        assertThat(activity.policyKey()).isEqualTo("CDC_ADULT_ACTIVITY_150_MIN_V1");
+        assertThat(activity.reasonCode()).isEqualTo("RECORDED_EXERCISE_BELOW_150_MINUTES");
+        assertThat(activity.observedValue()).isEqualByComparingTo("80");
+        assertThat(activity.alertTriggered()).isTrue();
+    }
+
+    @Test
+    void doesNotAlertFromOnlyOneRecordedExerciseSession() {
+        UUID userId = UUID.randomUUID();
+        when(metrics.getBenchmarkSnapshot(userId, 7)).thenReturn(new HealthBenchmarkSnapshot(
+                List.of(), List.of(), List.of(),
+                List.of(new HealthBenchmarkSnapshot.Observation(
+                        OffsetDateTime.parse("2026-08-28T08:00:00Z"), BigDecimal.valueOf(30)))));
+
+        var activity = service.evaluate(userId).stream()
+                .filter(item -> "EXERCISE_DURATION".equals(item.metricType()))
+                .findFirst().orElseThrow();
+
+        assertThat(activity.status()).isEqualTo("INSUFFICIENT_DATA");
+        assertThat(activity.alertTriggered()).isFalse();
+    }
+
+    @Test
     void combinesGeneralReferencesWithPersonalBaselineForPreviousDay() {
         UUID userId = UUID.randomUUID();
         ZoneId timezone = ZoneId.of("Asia/Ho_Chi_Minh");

@@ -19,17 +19,24 @@ public class ReminderPreference {
     @Column(name = "local_time", nullable = false) private LocalTime localTime;
     @Column(nullable = false, length = 80) private String timezone;
     @Column(name = "last_sent_local_date") private LocalDate lastSentLocalDate;
+    @Column(name = "adaptive_wake_enabled", nullable = false) private boolean adaptiveWakeEnabled;
     @Column(name = "created_at", nullable = false, updatable = false) private OffsetDateTime createdAt;
     @Column(name = "updated_at", nullable = false) private OffsetDateTime updatedAt;
 
     public static ReminderPreference create(UUID userId, String type) {
         var value = new ReminderPreference(); value.id = UUID.randomUUID(); value.userId = userId;
         value.reminderType = type; value.enabled = false; value.localTime = LocalTime.of(20, 0);
+        value.adaptiveWakeEnabled = false;
         value.timezone = "Asia/Ho_Chi_Minh"; value.createdAt = OffsetDateTime.now(); value.updatedAt = value.createdAt;
         return value;
     }
     public void update(boolean enabled, LocalTime localTime, String timezone) {
-        ZoneId.of(timezone); this.enabled = enabled; this.localTime = localTime; this.timezone = timezone; this.updatedAt = OffsetDateTime.now();
+        update(enabled, localTime, timezone, adaptiveWakeEnabled);
+    }
+    public void update(boolean enabled, LocalTime localTime, String timezone, boolean adaptiveWakeEnabled) {
+        ZoneId.of(timezone); this.enabled = enabled; this.localTime = localTime; this.timezone = timezone;
+        this.adaptiveWakeEnabled = "DAILY_CHECK_IN".equals(reminderType) && adaptiveWakeEnabled;
+        this.updatedAt = OffsetDateTime.now();
     }
     public boolean isDue(Instant now) {
         var local = now.atZone(ZoneId.of(timezone));

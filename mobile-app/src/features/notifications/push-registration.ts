@@ -46,7 +46,7 @@ export async function ensurePushRegistered(token: string) {
       }),
       Notifications.setNotificationChannelAsync('stress-insights', {
         name: 'Cảnh báo sức khỏe',
-        description: 'Cảnh báo PMData mức 4–5 và tín hiệu sức khỏe theo benchmark.',
+        description: 'Lời nhắc an toàn cho PMData và tín hiệu sức khỏe lặp lại theo benchmark.',
         importance: Notifications.AndroidImportance.HIGH,
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         vibrationPattern: [0, 250, 150, 250],

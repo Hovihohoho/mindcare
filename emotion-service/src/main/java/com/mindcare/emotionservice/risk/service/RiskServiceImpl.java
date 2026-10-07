@@ -185,7 +185,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     private Duration healthCooldown(HealthBenchmarkEvaluation evaluation) {
-        return Set.of("SLEEP_DURATION", "STEP_COUNT").contains(evaluation.metricType())
+        return Set.of("SLEEP_DURATION", "STEP_COUNT", "EXERCISE_DURATION").contains(evaluation.metricType())
                 ? Duration.ofDays(7) : Duration.ofHours(24);
     }
 

@@ -41,6 +41,8 @@ Delivery model giả định `at-least-once`; không dựa vào exactly-once.
 
 Không đưa `content` journal, raw metric values, câu trả lời chi tiết hoặc trigger narrative tự do vào event mặc định.
 
+Trong triển khai local/MVP, `HealthMetricsSynchronizedEvent` là application event sau commit và có thể chứa `wakeSignal` tối thiểu (`eventId`, `sleepStartedAt`, `wokeAt`) khi batch thực sự thêm hoặc cập nhật `SLEEP_SESSION` từ Health Connect. Listener chuyển signal này qua internal REST tới Auth Service. Không có thay đổi trong batch thì không phát lại; nếu internal REST lỗi, giờ reminder cố định vẫn là fallback.
+
 ## Command/event Emotion Service gửi cho notification
 
 Nếu platform dùng queue command, tên đề xuất `notification.requested.v1`:

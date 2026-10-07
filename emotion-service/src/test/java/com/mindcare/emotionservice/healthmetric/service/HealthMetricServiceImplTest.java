@@ -5,6 +5,7 @@ import com.mindcare.emotionservice.healthmetric.dto.HealthMetricBatchRequest;
 import com.mindcare.emotionservice.healthmetric.dto.HealthMetricItemRequest;
 import com.mindcare.emotionservice.healthmetric.entity.HealthMetricEntity;
 import com.mindcare.emotionservice.healthmetric.entity.HealthSourceConsentEntity;
+import com.mindcare.emotionservice.healthmetric.event.HealthMetricsSynchronizedEvent;
 import com.mindcare.emotionservice.healthmetric.mapper.HealthMetricMapper;
 import com.mindcare.emotionservice.healthmetric.repository.HealthMetricRepository;
 import com.mindcare.emotionservice.healthmetric.repository.HealthMetricSyncRequestRepository;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -102,6 +104,58 @@ class HealthMetricServiceImplTest {
         assertEquals(new BigDecimal("2.00"), captor.getValue().get(0).getMetricValue());
         assertEquals("h", captor.getValue().get(0).getUnit());
         verify(eventPublisher).publishEvent(any(com.mindcare.emotionservice.healthmetric.event.HealthMetricsSynchronizedEvent.class));
+    }
+
+    @Test
+    void synchronizePublishesWakeSignalForChangedHealthConnectSleepSession() {
+        UUID userId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        OffsetDateTime startedAt = OffsetDateTime.parse("2026-07-21T16:30:00Z");
+        OffsetDateTime wokeAt = OffsetDateTime.parse("2026-07-21T23:30:00Z");
+        HealthMetricEntity savedEntity = mock(HealthMetricEntity.class);
+        when(savedEntity.getId()).thenReturn(metricId);
+        when(savedEntity.getMetricType()).thenReturn("SLEEP_SESSION");
+        when(savedEntity.getStartTime()).thenReturn(startedAt);
+        when(savedEntity.getEndTime()).thenReturn(wokeAt);
+        when(syncRequestRepository.findByUserIdAndSourceTypeAndIdempotencyKey(eq(userId), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(repository.findByUserIdAndSourceTypeAndExternalSampleId(eq(userId), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(repository.saveAllAndFlush(any())).thenReturn(List.of(savedEntity));
+
+        service.synchronizeMetrics(userId, "sync-sleep", new HealthMetricBatchRequest(
+                "HEALTH_CONNECT",
+                List.of(new HealthMetricItemRequest(
+                        "sleep-1", "SLEEP_SESSION", null, null, wokeAt,
+                        startedAt, wokeAt, "Watch", "watch.app", wokeAt, Map.of()))));
+
+        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        HealthMetricsSynchronizedEvent event = (HealthMetricsSynchronizedEvent) eventCaptor.getValue();
+        assertNotNull(event.wakeSignal());
+        assertEquals(metricId, event.wakeSignal().eventId());
+        assertEquals(startedAt, event.wakeSignal().sleepStartedAt());
+        assertEquals(wokeAt, event.wakeSignal().wokeAt());
+    }
+
+    @Test
+    void benchmarkSnapshotIncludesRecordedExerciseSessionMinutes() {
+        UUID userId = UUID.randomUUID();
+        OffsetDateTime startedAt = OffsetDateTime.parse("2026-07-21T08:00:00Z");
+        OffsetDateTime endedAt = startedAt.plusMinutes(45);
+        HealthMetricEntity exercise = mock(HealthMetricEntity.class);
+        when(exercise.getRecordedAt()).thenReturn(endedAt);
+        when(exercise.getStartTime()).thenReturn(startedAt);
+        when(exercise.getEndTime()).thenReturn(endedAt);
+        when(repository.findByUserIdAndMetricTypeAndDeletedAtIsNullAndRecordedAtGreaterThanEqualAndRecordedAtLessThanOrderByRecordedAtAsc(
+                eq(userId), anyString(), any(), any()))
+                .thenAnswer(invocation -> "EXERCISE_SESSION".equals(invocation.getArgument(1))
+                        ? List.of(exercise) : List.of());
+
+        var snapshot = service.getBenchmarkSnapshot(userId, 7);
+
+        assertEquals(1, snapshot.exerciseSessions().size());
+        assertEquals(BigDecimal.valueOf(45), snapshot.exerciseSessions().get(0).value());
     }
 
     @Test

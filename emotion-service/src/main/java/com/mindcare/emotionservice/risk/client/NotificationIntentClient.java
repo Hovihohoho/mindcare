@@ -57,6 +57,8 @@ public class NotificationIntentClient {
             case "SLEEP_DURATION" -> "Giấc ngủ cần được lưu ý";
             case "HEART_RATE" -> "Nhịp tim nghỉ cần được kiểm tra";
             case "STEP_COUNT" -> "Mức vận động gần đây thấp";
+            case "EXERCISE_DURATION" -> "Thời lượng vận động gần đây cần lưu ý";
+            case "SPO2" -> "Nồng độ oxy cần được kiểm tra";
             default -> "Chỉ số sức khỏe cần được lưu ý";
         };
     }

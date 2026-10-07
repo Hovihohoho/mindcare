@@ -21,7 +21,10 @@ public class ReminderService {
     public ReminderDtos.Item update(UUID userId, String type, ReminderDtos.Update request) {
         if (!TYPES.contains(type)) throw new IllegalArgumentException("Unsupported reminder type");
         var value = repository.findByUserIdAndReminderType(userId, type).orElseGet(() -> ReminderPreference.create(userId, type));
-        value.update(request.enabled(), request.localTime(), request.timezone());
+        boolean adaptiveWakeEnabled = request.adaptiveWakeEnabled() == null
+                ? value.isAdaptiveWakeEnabled()
+                : request.adaptiveWakeEnabled();
+        value.update(request.enabled(), request.localTime(), request.timezone(), adaptiveWakeEnabled);
         return ReminderDtos.Item.from(repository.save(value));
     }
 }

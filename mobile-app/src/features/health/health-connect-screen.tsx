@@ -273,7 +273,7 @@ export default function HealthConnectScreen() {
                   description={health.stressNotificationsEnabled ? 'Đang bật' : 'Chạm để cho phép hiển thị trên màn hình khóa'}
                   icon="notifications-outline"
                   onPress={() => void health.enableStressNotifications()}
-                  title={health.action === 'notifications' ? 'Đang xin quyền…' : 'Thông báo kết quả PMData'}
+                  title={health.action === 'notifications' ? 'Đang xin quyền…' : 'Cảnh báo sức khỏe theo benchmark'}
                 />
                 <ListItem
                   description="Xóa vĩnh viễn dữ liệu Health Connect đang lưu trên MindCare"

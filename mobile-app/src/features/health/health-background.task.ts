@@ -7,7 +7,8 @@ import { BACKGROUND_SYNC_INTERVAL_MINUTES } from './health.constants';
 import { healthConnectService } from './health-connect.service';
 import { syncHealthIfDue } from './health-sync.coordinator';
 
-export const HEALTH_BACKGROUND_TASK = 'mindcare-health-connect-sync-v1';
+const LEGACY_HEALTH_BACKGROUND_TASK = 'mindcare-health-connect-sync-v1';
+export const HEALTH_BACKGROUND_TASK = 'mindcare-health-connect-sync-v2';
 
 if (Platform.OS === 'android' && !TaskManager.isTaskDefined(HEALTH_BACKGROUND_TASK)) {
   TaskManager.defineTask(HEALTH_BACKGROUND_TASK, async () => {
@@ -29,6 +30,8 @@ if (Platform.OS === 'android' && !TaskManager.isTaskDefined(HEALTH_BACKGROUND_TA
 export async function updateHealthBackgroundRegistration(enabled: boolean) {
   if (Platform.OS !== 'android' || !(await TaskManager.isAvailableAsync())) return;
   const registered = await TaskManager.isTaskRegisteredAsync(HEALTH_BACKGROUND_TASK);
+  const legacyRegistered = await TaskManager.isTaskRegisteredAsync(LEGACY_HEALTH_BACKGROUND_TASK);
+  if (legacyRegistered) await BackgroundTask.unregisterTaskAsync(LEGACY_HEALTH_BACKGROUND_TASK);
   if (enabled && !registered) {
     await BackgroundTask.registerTaskAsync(HEALTH_BACKGROUND_TASK, {
       minimumInterval: BACKGROUND_SYNC_INTERVAL_MINUTES,

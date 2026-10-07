@@ -252,3 +252,24 @@ Không chuyển `Provisional` thành `Accepted` nếu chưa có phê duyệt th�
 - Giá trị thiếu dùng JSON `null` và chỉ chuyển thành IEEE `NaN` bên trong AI Service.
 - AI Service kiểm tra thứ tự feature, metadata và SHA-256 của ONNX khi khởi động.
 - Đầu ra là ước lượng wearable cho ngày tiếp theo, không phải chẩn đoán lâm sàng.
+
+## DEC-023 - Reminder thích ứng theo thời điểm kết thúc phiên ngủ
+
+- Trạng thái: **Accepted**
+- Ngày ghi nhận: 2026-10-06
+- Người duyệt: chủ dự án, qua chỉ thị trực tiếp triển khai thông báo theo giờ thức dậy.
+- Quyết định: `DAILY_CHECK_IN` có opt-in `adaptiveWakeEnabled`; khi bật, `SLEEP_SESSION` Health Connect mới hoặc được cập nhật là tín hiệu ưu tiên, còn `localTime` là giờ dự phòng.
+- Quyết định: Emotion Service chỉ phát wake signal sau khi transaction ingest commit. Auth Service sở hữu validation và delivery: phiên ngủ 3–16 giờ, kết thúc trong ba giờ gần nhất, reminder đang bật, chưa gửi/chưa check-in trong ngày.
+- Quyết định: cùng khóa reminder/ngày được dùng cho cả scheduler và wake signal để chống gửi trùng. Signal hợp lệ có thể tạo reminder check-in thông thường hoặc lời hỏi thăm ba ngày tùy trạng thái PMData hiện hành.
+- Giới hạn: Health Connect không push thay đổi tức thời; Expo Background Task chạy tối thiểu khoảng 30 phút và có thể bị Android trì hoãn. Nếu đồng bộ hoặc internal REST thất bại, scheduler theo giờ dự phòng vẫn hoạt động.
+- Riêng tư: tính năng mặc định tắt, cần quyền đọc giấc ngủ nền và không lưu thời gian ngủ trong Auth Service.
+- Migration: Auth V12 bổ sung `reminder_preferences.adaptive_wake_enabled BOOLEAN NOT NULL DEFAULT FALSE`.
+
+## DEC-024 - Lời nhắc vận động theo dữ liệu phiên tập đã ghi nhận
+
+- Trạng thái: **Accepted**
+- Ngày ghi nhận: 2026-10-06
+- Quyết định: bổ sung policy `CDC_ADULT_ACTIVITY_150_MIN_V1` trên cửa sổ trượt 7 ngày. Policy chỉ kích hoạt khi có `EXERCISE_SESSION` ở ít nhất 2 ngày khác nhau và tổng thời lượng ghi nhận dưới 150 phút.
+- Nguồn chính: CDC, *Adult Activity: An Overview* — người lớn nên đạt ít nhất 150 phút hoạt động aerobic cường độ vừa mỗi tuần, hoặc 75 phút cường độ mạnh hay mức kết hợp tương đương.
+- Guardrail: dữ liệu Health Connect hiện tại không đủ để xác nhận cường độ và có thể bỏ sót hoạt động không đeo thiết bị. Vì vậy notification dùng mức `WELLNESS`, mô tả rõ đây là thời lượng đã ghi nhận, không kết luận người dùng không đạt guideline và không mang tính chẩn đoán.
+- Delivery: cooldown 7 ngày, action mở màn hình Health Connect, dùng notification intent có `alertId` làm idempotency key. Không cần migration dữ liệu.

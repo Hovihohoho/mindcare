@@ -26,6 +26,7 @@ public class HealthBenchmarkServiceImpl implements HealthBenchmarkService {
     static final String STEP_INDEX_URL = "https://pubmed.ncbi.nlm.nih.gov/23438219/";
     static final String AHA_HEART_RATE_URL = "https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/all-about-heart-rate-pulse";
     static final String FDA_SPO2_URL = "https://www.fda.gov/consumers/consumer-updates/pulse-oximeter-basics";
+    static final String CDC_ACTIVITY_URL = "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html";
     static final String DAILY_RULE_VERSION = "daily-wellness-v2.0";
     static final int PERSONAL_BASELINE_DAYS = 28;
     static final int MINIMUM_BASELINE_DAYS = 7;
@@ -39,6 +40,7 @@ public class HealthBenchmarkServiceImpl implements HealthBenchmarkService {
         return List.of(
                 sleep(snapshot),
                 steps(snapshot),
+                physicalActivity(snapshot),
                 restingHeartRate(snapshot),
                 oxygenSaturation(snapshot)
         );
@@ -333,6 +335,36 @@ public class HealthBenchmarkServiceImpl implements HealthBenchmarkService {
         }
         return within("STEP_DEFINED_ACTIVITY_2013_V1", "STEP_COUNT", average, "count", values.size(), STEP_INDEX_URL,
                 "Tudor-Locke et al. – Step-defined sedentary lifestyle index", "LOW_ACTIVITY_MACTIVE_V1");
+    }
+
+    private HealthBenchmarkEvaluation physicalActivity(HealthBenchmarkSnapshot snapshot) {
+        var sessions = snapshot.exerciseSessions();
+        int recordedDays = (int) sessions.stream()
+                .map(session -> session.recordedAt().atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate())
+                .distinct()
+                .count();
+        if (recordedDays < 2) {
+            return new HealthBenchmarkEvaluation(
+                    "CDC_ADULT_ACTIVITY_150_MIN_V1", "1.0", "EXERCISE_DURATION",
+                    "INSUFFICIENT_DATA", "INSUFFICIENT_RECORDED_EXERCISE_DAYS",
+                    null, "min", recordedDays, 7,
+                    "Cần phiên vận động được Health Connect ghi nhận ở ít nhất 2 ngày khác nhau trong cửa sổ 7 ngày để tạo lời nhắc có ý nghĩa.",
+                    "CDC – Adult Activity: An Overview", CDC_ACTIVITY_URL, "LOW_ACTIVITY_MACTIVE_V1");
+        }
+
+        BigDecimal recordedMinutes = sessions.stream()
+                .map(HealthBenchmarkSnapshot.Observation::value)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (recordedMinutes.compareTo(BigDecimal.valueOf(150)) < 0) {
+            return evaluation(
+                    "CDC_ADULT_ACTIVITY_150_MIN_V1", "EXERCISE_DURATION", "BELOW_BENCHMARK",
+                    "RECORDED_EXERCISE_BELOW_150_MINUTES", recordedMinutes, "min", recordedDays,
+                    "Trong 7 ngày gần đây, Health Connect ghi nhận dưới 150 phút phiên vận động. CDC khuyến nghị người lớn đạt ít nhất 150 phút hoạt động aerobic cường độ vừa mỗi tuần, hoặc mức tương đương. MindCare không xác định đầy đủ cường độ hay hoạt động không được thiết bị ghi lại, nên đây chỉ là lời nhắc tự theo dõi.",
+                    "CDC – Adult Activity: An Overview", CDC_ACTIVITY_URL, "LOW_ACTIVITY_MACTIVE_V1");
+        }
+        return within(
+                "CDC_ADULT_ACTIVITY_150_MIN_V1", "EXERCISE_DURATION", recordedMinutes, "min", recordedDays,
+                CDC_ACTIVITY_URL, "CDC – Adult Activity: An Overview", "LOW_ACTIVITY_MACTIVE_V1");
     }
 
     private HealthBenchmarkEvaluation restingHeartRate(HealthBenchmarkSnapshot snapshot) {

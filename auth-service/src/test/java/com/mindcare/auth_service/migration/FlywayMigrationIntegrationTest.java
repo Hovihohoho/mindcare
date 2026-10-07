@@ -24,10 +24,20 @@ class FlywayMigrationIntegrationTest extends AbstractPostgreSqlIntegrationTest {
                         + "WHERE table_schema = 'auth_schema' AND table_type = 'BASE TABLE'",
                 String.class);
 
-        assertThat(version).isEqualTo("11");
+        assertThat(version).isEqualTo("12");
         assertThat(tables).contains(
                 "users", "user_sessions", "notifications", "bookmarks",
                 "reminder_preferences", "push_devices", "expo_push_receipts");
+    }
+
+    @Test
+    void reminderSchemaSupportsAdaptiveWakeDelivery() {
+        List<String> columns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns "
+                        + "WHERE table_schema = 'auth_schema' AND table_name = 'reminder_preferences'",
+                String.class);
+
+        assertThat(columns).contains("adaptive_wake_enabled");
     }
 
     @Test
