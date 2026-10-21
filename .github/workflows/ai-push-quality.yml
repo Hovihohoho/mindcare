@@ -3,10 +3,10 @@ name: AI and push quality
 on:
   pull_request:
     paths:
-      - 'ai-service/**'
-      - 'auth-service/**'
-      - 'emotion-service/**'
-      - 'mobile-app/**'
+      - 'backend/ai-service/**'
+      - 'backend/auth-service/**'
+      - 'backend/emotion-service/**'
+      - 'mobile/mobile-app/**'
       - '.github/workflows/ai-push-quality.yml'
   workflow_dispatch:
 
@@ -24,31 +24,33 @@ jobs:
         with:
           python-version: '3.11'
       - name: Make Maven wrappers executable
-        run: chmod +x auth-service/mvnw emotion-service/mvnw
+        run: chmod +x backend/auth-service/mvnw backend/emotion-service/mvnw
       - name: Test push and reminder reliability
-        working-directory: auth-service
+        working-directory: backend/auth-service
         run: ./mvnw test '-Dtest=ReminderPreferenceTest,ExpoPushSenderTest,ExpoPushReceiptSchedulerTest,NotificationControllerTest'
       - name: Test journal conversion and stress trend
-        working-directory: emotion-service
+        working-directory: backend/emotion-service
         run: ./mvnw test '-Dtest=EmotionJournalServiceImplTest,EmotionJournalControllerIntegrationTest,StressPredictionRecordServiceTest'
       - name: Run deterministic RAG safety gate
-        working-directory: ai-service
+        working-directory: backend/ai-service
         run: mvn test '-Dtest=GeminiClientTest,GoldenSafetyTest,CrisisRiskDetectorTest,RagChatServiceTest,AiPrivacySecurityTest,AiConversationServiceTest'
       - name: Test RAG evaluation scorer
-        run: python -m unittest discover -s ai-service/evaluation -p test_evaluation.py
+        run: python -m unittest discover -s backend/ai-service/evaluation -p test_evaluation.py
 
   mobile:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: mobile-app
+        working-directory: mobile/mobile-app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-          cache-dependency-path: mobile-app/package-lock.json
+          cache-dependency-path: mobile/mobile-app/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Notification regression harness
+        run: node scripts/notification-check.cjs

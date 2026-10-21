@@ -1,62 +1,76 @@
-# MindCare local infrastructure
+# Hạ tầng cục bộ của MindCare
 
-## Start
+## Khởi động
 
 ```powershell
 docker compose up -d
 docker compose ps
 ```
 
-Run these commands from the `infrastructure` directory. Copy `.env.example` to
-`.env` first when local credentials need to be changed.
+Chạy các lệnh này từ thư mục `infrastructure`. Nếu cần thay đổi thông tin đăng nhập
+cục bộ, hãy sao chép `.env.example` thành `.env` trước.
 
-## PostgreSQL connection
+## Kết nối PostgreSQL
 
-| Setting | Value |
+| Thiết lập | Giá trị |
 | --- | --- |
 | Host | `localhost` |
-| Port | `5433` |
-| Database | `mindcare_db` |
-| Username | `postgres_admin` |
-| Password | `secretpassword` |
+| Cổng | `5433` |
+| Cơ sở dữ liệu | `mindcare_db` |
+| Tên đăng nhập | `postgres_admin` |
+| Mật khẩu | `secretpassword` |
 | JDBC URL | `jdbc:postgresql://localhost:5433/mindcare_db` |
 
-Services running inside Docker should use `postgres` as the host and port
-`5432` instead of the host values above.
+Các service chạy bên trong Docker phải dùng `postgres` làm host và cổng `5432`
+thay cho các giá trị phía máy host ở trên.
 
 ## pgAdmin
 
 - URL: `http://localhost:5050`
 - Email: `admin@mindcare.com`
-- Password: `admin`
+- Mật khẩu: `admin`
 
-These are development defaults only. Do not reuse them in staging or
-production.
+Đây chỉ là các giá trị mặc định cho môi trường phát triển. Không dùng lại chúng cho
+môi trường staging hoặc production.
 
 ## Mailpit
 
-- Inbox: `http://localhost:8025`
+- Hộp thư: `http://localhost:8025`
 - SMTP: `localhost:1025`
 
-Mailpit captures local verification emails and does not deliver them to the public internet.
+Mailpit thu giữ các email xác thực trên máy cục bộ và không gửi chúng ra Internet công cộng.
 
-## Demo data
+## Dữ liệu demo
 
-Start the complete application and load the idempotent demo dataset with:
+Khởi động toàn bộ ứng dụng và nạp bộ dữ liệu demo có tính idempotent (chạy lại nhiều
+lần vẫn cho cùng kết quả) bằng lệnh:
 
 ```powershell
 $env:GEMINI_API_KEY="your-key"
 .\run-all.ps1 -SeedDemo
 ```
 
-Re-running the command updates the same demo records instead of duplicating them. Demo accounts
-use the password `MindCare@123`. Useful logins include:
+Chạy lại lệnh sẽ cập nhật chính các bản ghi demo đó thay vì tạo bản trùng lặp. Các tài
+khoản demo dùng mật khẩu `MindCare@123`. Một số tài khoản đăng nhập hữu ích:
 
-| Role | Email |
+| Vai trò | Email |
 | --- | --- |
-| Admin | `admin@mindcare.local` |
-| User | `user1@mindcare.local` through `user6@mindcare.local` |
+| Quản trị viên | `admin@mindcare.local` |
+| Người dùng | `user1@mindcare.local` đến `user6@mindcare.local` |
 
-The dataset includes user/admin accounts. Application seeders and migrations provide
-assessment, AI knowledge, notification, bookmark, emotion journal, and health metric
-results, and AI knowledge documents.
+Tính năng tự chăm sóc (self-care) dùng tài khoản seed sẵn có `user1@mindcare.local` và
+các mẫu tĩnh `STRESS_WHO_V1` và `SLEEP_WELLNESS_V1`. API sẽ tạo mới hoặc dùng lại hai
+kế hoạch ở trạng thái ACTIVE; bước seed dữ liệu hoàn thành chỉ chèn những dòng
+`(activity_id, completed_on)` còn thiếu và giữ nguyên lịch sử hiện có. Bản thân
+`seed-self-care-demo.ps1` không tạo tài khoản nào.
+
+Kế hoạch Stress nhận đầy đủ lịch sử của tuần trước và tiến độ tuần hiện tại nhiều nhất
+mà số ngày đã trôi qua cho phép. Với mỗi hoạt động chỉ được hoàn thành một lần mỗi ngày,
+các mục tiêu 5 ngày của kế hoạch này không thể đạt 100% trước thứ Sáu. Kế hoạch Sleep
+nhắm tới khoảng 65% tiến độ hằng tuần, bị giới hạn bởi số ngày đã trôi qua; vào đầu tuần,
+tỷ lệ phần trăm có thể thấp hơn. Ngày tháng dùng múi giờ UTC để khớp với đồng hồ của
+Emotion Service.
+
+Bộ dữ liệu bao gồm các tài khoản người dùng/quản trị. Các seeder và migration của ứng dụng
+cung cấp dữ liệu bài đánh giá, tri thức AI, thông báo, bookmark, nhật ký cảm xúc và kết
+quả chỉ số sức khỏe, cùng với các tài liệu tri thức AI.

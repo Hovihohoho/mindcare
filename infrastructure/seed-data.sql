@@ -252,24 +252,9 @@ ON CONFLICT (id) DO UPDATE SET
     created_at=EXCLUDED.created_at, updated_at=EXCLUDED.updated_at,
     recommendations=EXCLUDED.recommendations, deleted_at=NULL;
 
--- Visible progress in the current week's self-care plan.
-WITH selected_activities AS (
-    SELECT activity.id, activity.display_order
-    FROM emotion_schema.self_care_activities activity
-    JOIN emotion_schema.self_care_plans plan ON plan.id=activity.plan_id
-    JOIN auth_schema.users demo_user ON demo_user.id=plan.user_id
-    WHERE demo_user.email='user1@mindcare.local' AND activity.display_order < 3
-), completion_days(display_order, day_offset) AS (
-    VALUES (0,0),(0,1),(0,2),(1,0),(1,2),(2,1)
-)
-INSERT INTO emotion_schema.self_care_completions (id, activity_id, completed_on, created_at)
-SELECT md5('demo-care-completion-' || selected_activities.id || '-' || completion_days.day_offset)::UUID,
-       selected_activities.id,
-       LEAST(CURRENT_DATE, date_trunc('week', CURRENT_DATE)::date + completion_days.day_offset),
-       CURRENT_TIMESTAMP
-FROM selected_activities
-JOIN completion_days ON completion_days.display_order=selected_activities.display_order
-ON CONFLICT (id) DO UPDATE SET completed_on=EXCLUDED.completed_on;
+-- Self-care plans and dated completion history are seeded by
+-- seed-self-care-demo.ps1 after the gateway is ready. It reads static template
+-- targets through the API and only adds missing completion rows.
 
 -- Stable demo notifications that make the notification centre useful immediately.
 INSERT INTO auth_schema.notifications
