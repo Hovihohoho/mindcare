@@ -42,20 +42,20 @@ Write-Host '[2/6] Starting Auth Service...'
 Start-MindCareService -Title 'MindCare - Auth :8081' -Command @"
 `$env:JWT_SECRET='$jwtSecret';
 `$env:SMTP_HOST='localhost'; `$env:SMTP_PORT='1025'; `$env:FRONTEND_URL='http://localhost:5173';
-& '.\auth-service\mvnw.cmd' -f 'auth-service\pom.xml' spring-boot:run
+& '.\backend\auth-service\mvnw.cmd' -f 'backend\auth-service\pom.xml' spring-boot:run
 "@
 
 Write-Host '[3/6] Starting Emotion Service...'
 Start-MindCareService -Title 'MindCare - Emotion :8083' -Command @"
 `$env:SEED_ASSESSMENTS='true';
-& '.\emotion-service\mvnw.cmd' -f 'emotion-service\pom.xml' spring-boot:run
+& '.\backend\emotion-service\mvnw.cmd' -f 'backend\emotion-service\pom.xml' spring-boot:run
 "@
 
 Write-Host '[4/6] Starting AI Service...'
 $escapedGeminiKey = $GeminiApiKey.Replace("'", "''")
 Start-MindCareService -Title 'MindCare - AI :8084' -Command @"
 `$env:GEMINI_API_KEY='$escapedGeminiKey';
-& '.\auth-service\mvnw.cmd' -f 'ai-service\pom.xml' spring-boot:run
+& '.\backend\auth-service\mvnw.cmd' -f 'backend\ai-service\pom.xml' spring-boot:run
 "@
 
 Wait-TcpPort -Port 8081 -Name 'Auth Service'
@@ -70,13 +70,16 @@ if ($SeedDemo) {
 
 Write-Host '[5/6] Starting API Gateway...'
 Start-MindCareService -Title 'MindCare - Gateway :8079' -Command @"
-& '.\api-gateway\mvnw.cmd' -f 'api-gateway\pom.xml' spring-boot:run
+& '.\backend\api-gateway\mvnw.cmd' -f 'backend\api-gateway\pom.xml' spring-boot:run
 "@
 Wait-TcpPort -Port 8079 -Name 'API Gateway'
+if ($SeedDemo) {
+    & (Join-Path $PSScriptRoot 'seed-self-care-demo.ps1')
+}
 
 Write-Host '[6/6] Starting frontend...'
 Start-MindCareService -Title 'MindCare - Frontend :5173' -Command @"
-Set-Location '.\mindcare-frontend\web-app';
+Set-Location '.\frontend\web-app';
 if (-not (Test-Path 'node_modules')) { npm install };
 npm run dev
 "@
