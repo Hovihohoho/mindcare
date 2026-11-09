@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -21,10 +22,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class StressPredictionRecordServiceTest {
     @Mock private PmdataStressPredictionRepository repository;
+    @Mock private ApplicationEventPublisher events;
 
     @Test
     void scoreThreeIsStoredWithoutImmediateNotification() {
@@ -36,13 +39,14 @@ class StressPredictionRecordServiceTest {
     }
 
     @Test
-    void scoreFourIsStoredWithoutAnImmediateAlert() {
+    void scoreFourPublishesAnAlertForItsFeatureDate() {
         UUID userId = UUID.randomUUID();
         var service = storingService();
         var response = service.store(userId, request(4));
 
         assertThat(response.alertLevel()).isEqualTo("ELEVATED");
         assertThat(response.notificationRequired()).isTrue();
+        verify(events).publishEvent(any());
     }
 
     @Test
@@ -104,7 +108,7 @@ class StressPredictionRecordServiceTest {
                         new PmdataStressPredictionEntity(userId, request(today.minusDays(1), 2))));
 
         var service = new StressPredictionRecordService(repository,
-                Clock.fixed(Instant.parse("2026-10-20T08:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-10-20T08:00:00Z"), ZoneOffset.UTC), events);
 
         var history = service.history(userId, 7);
 
@@ -123,11 +127,11 @@ class StressPredictionRecordServiceTest {
             id.set(entity, UUID.randomUUID());
             return entity;
         });
-        return new StressPredictionRecordService(repository, Clock.systemUTC());
+        return new StressPredictionRecordService(repository, Clock.systemUTC(), events);
     }
 
     private StressPredictionRecordService service() {
-        return new StressPredictionRecordService(repository, Clock.systemUTC());
+        return new StressPredictionRecordService(repository, Clock.systemUTC(), events);
     }
 
     private StoreStressPredictionRequest request(int score) {

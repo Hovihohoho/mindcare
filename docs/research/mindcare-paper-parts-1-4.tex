@@ -1,0 +1,226 @@
+% MindCare -- ban thao bai bao, tu dau den het Phan IV.
+% Bien dich: XeLaTeX hoac LuaLaTeX khuyen nghi khi can font tieng Viet.
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{vietnam}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{array,booktabs,multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,shapes.geometric}
+
+% Dung placeholder de ban thao van bien dich duoc khi chua co anh.
+\newcommand{\figureplaceholder}[2]{%
+  \fbox{\parbox[c][#1][c]{0.92\columnwidth}{\centering\small #2}}%
+}
+
+\markboth{STUDENT SCIENTIFIC RESEARCH COMMUNICATION, VOLUME II, 2026}%
+{Ho Viet \MakeLowercase{\textit{et al.}}: MindCare}
+
+\begin{document}
+
+\title{Design and Implementation of MindCare: A Safety-Aware Hybrid RAG Platform for Mental Health Self-Care Support\\[2pt]
+\large Thiết kế và hiện thực MindCare: Nền tảng hỗ trợ tự chăm sóc sức khỏe tinh thần tích hợp Hybrid RAG và cơ chế an toàn}
+
+\author{Hồ Việt và Nguyễn Văn Long\\[3pt]
+\normalsize Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh, Việt Nam\\
+\normalsize Email liên hệ: \textit{[bổ sung email tác giả trước khi nộp]}}
+
+\maketitle
+
+\begin{abstract}
+This paper presents MindCare, a web and mobile platform that supports mental-health self-care through emotion journaling, structured self-assessments, health and sleep tracking, personalized self-care plans, and a conversational assistant. The system is designed as a privacy-aware microservice architecture with an API gateway, Spring Boot services, PostgreSQL, and a retrieval-augmented generation (RAG) service. The RAG pipeline combines vector search and PostgreSQL full-text search using reciprocal rank fusion, while a deterministic crisis safety gate routes messages with potential self-harm signals before ordinary generation. Knowledge sources are subject to approval, provenance, scope, and expiry constraints. MindCare is an informational self-care support system; it does not diagnose, prescribe, replace clinicians, or provide emergency intervention. This paper describes the research motivation, technical foundations, system architecture, and safety-aware AI workflow. Experimental validation and comparative retrieval evaluation are reported separately after a clinically reviewed corpus and independent evaluation set are available.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Mental health self-care, retrieval-augmented generation, hybrid retrieval, reciprocal rank fusion, crisis safety, microservices.
+\end{IEEEkeywords}
+
+\noindent\textbf{Tóm tắt---}Bài báo trình bày MindCare, nền tảng Web và Mobile hỗ trợ tự chăm sóc sức khỏe tinh thần thông qua nhật ký cảm xúc, các bài tự đánh giá có cấu trúc, theo dõi dữ liệu sức khỏe và giấc ngủ, kế hoạch tự chăm sóc cá nhân hóa và trợ lý hội thoại. Hệ thống được thiết kế theo kiến trúc vi dịch vụ có nhận thức về quyền riêng tư, sử dụng API Gateway, các dịch vụ Spring Boot, PostgreSQL và dịch vụ Retrieval-Augmented Generation (RAG). Quy trình RAG kết hợp tìm kiếm vector với tìm kiếm toàn văn PostgreSQL bằng Reciprocal Rank Fusion; trước khi sinh câu trả lời, một cổng an toàn tất định định tuyến các tin nhắn có dấu hiệu tự hại. Kho tri thức chịu các ràng buộc về phê duyệt, nguồn gốc, phạm vi và thời hạn hiệu lực. MindCare chỉ cung cấp hỗ trợ tự chăm sóc và thông tin tham khảo, không chẩn đoán, kê đơn, thay thế chuyên gia hoặc điều phối cấp cứu. Bài báo tập trung trình bày động cơ nghiên cứu, cơ sở kỹ thuật, kiến trúc hệ thống và quy trình AI có cơ chế an toàn; phần đánh giá thực nghiệm và so sánh chất lượng truy xuất sẽ được báo cáo khi có corpus đã được thẩm định và bộ đánh giá độc lập.
+
+\noindent\textbf{Từ khóa---}Sức khỏe tinh thần, RAG, truy xuất kết hợp, RRF, an toàn hội thoại, vi dịch vụ.
+
+\section{Giới thiệu}
+
+Sức khỏe tinh thần là một thành phần quan trọng của chất lượng sống, trong khi việc tự theo dõi cảm xúc, giấc ngủ, căng thẳng và thói quen hằng ngày thường bị phân tán giữa nhiều công cụ. Người dùng có thể ghi chép nhật ký ở một ứng dụng, thực hiện bảng hỏi ở một trang khác và tìm kiếm thông tin tự chăm sóc từ các nguồn không đồng nhất. Sự rời rạc này làm giảm khả năng theo dõi diễn tiến cá nhân, đồng thời tăng nguy cơ người dùng tiếp nhận thông tin thiếu nguồn gốc hoặc vượt quá phạm vi tự chăm sóc.
+
+Các mô hình ngôn ngữ lớn (Large Language Models -- LLMs) tạo ra một giao diện hội thoại tự nhiên, nhưng câu trả lời chỉ dựa vào mô hình có thể không được chứng cứ đáng tin cậy hỗ trợ. Retrieval-Augmented Generation (RAG) bổ sung các đoạn tri thức được truy xuất vào ngữ cảnh sinh, nhờ đó hỗ trợ truy vết nguồn và giới hạn nội dung trả lời trong một corpus đã quản trị \cite{lewis2020}. Tuy nhiên, trong bối cảnh sức khỏe tinh thần, RAG không tự giải quyết các vấn đề về dữ liệu nhạy cảm, tín hiệu khủng hoảng, phạm vi sử dụng và trách nhiệm khi nhà cung cấp mô hình không khả dụng.
+
+MindCare được đề xuất như một nền tảng Web và Mobile nhằm hỗ trợ người dùng chủ động theo dõi wellbeing, thực hiện các hoạt động tự chăm sóc có cấu trúc và nhận thông tin tham khảo từ trợ lý AI. Hệ thống đặt nguyên tắc ``privacy-first'' và ``safety-by-design'' làm ràng buộc kiến trúc: dữ liệu cá nhân phải được kiểm soát quyền sở hữu; nguồn tri thức phải qua vòng đời thẩm định; và các dấu hiệu rủi ro phải được xử lý trước luồng sinh câu trả lời thông thường. MindCare không được thiết kế như một thiết bị y tế, công cụ chẩn đoán, thay thế cho trị liệu hay dịch vụ cấp cứu.
+
+MindCare được xây dựng như một hệ sinh thái gồm ứng dụng Web, Mobile và các dịch vụ backend. Bên cạnh các chức năng tự theo dõi, điểm nhấn kỹ thuật của hệ thống là việc tích hợp trợ lý AI có căn cứ vào kho tri thức được quản trị. Thay vì chỉ trả lời chung chung, trợ lý kết hợp tìm kiếm semantic và full-text để chọn các đoạn tài liệu phù hợp trước khi gửi ngữ cảnh đến mô hình sinh. Đồng thời, một lớp định tuyến an toàn được chạy trước luồng sinh thông thường để xử lý các tin nhắn nhạy cảm theo quy tắc đã xác định.
+
+Bài báo trình bày công nghệ được sử dụng, phân tích hệ thống, quá trình hiện thực và các vị trí cần tiếp tục kiểm thử. Hệ thống chỉ cung cấp hỗ trợ tự chăm sóc và thông tin tham khảo; mọi đánh giá lâm sàng, kết luận điều trị hoặc can thiệp cấp cứu đều nằm ngoài phạm vi của MindCare.
+
+Phần còn lại của bài báo được tổ chức như sau. Phần II trình bày các công nghệ liên quan. Phần III phân tích kiến trúc, dữ liệu và trợ lý AI. Phần IV mô tả kết quả hiện thực. Phần V dành cho thực nghiệm, và Phần VI trình bày kết luận cùng hướng phát triển.
+
+\section{Các công nghệ liên quan}
+
+MindCare được xây dựng trên các công nghệ phù hợp cho một nền tảng Web--Mobile có dữ liệu nhạy cảm và các chức năng AI. Kiến trúc gồm ba lớp chính: ứng dụng khách, các dịch vụ backend và lớp lưu trữ/tích hợp AI. Việc lựa chọn công nghệ hướng đến khả năng mở rộng, tách rời trách nhiệm dữ liệu và hỗ trợ triển khai nhất quán.
+
+\subsection{ReactJS và TypeScript}
+
+Ứng dụng Web sử dụng React và TypeScript để xây dựng giao diện cho người dùng và quản trị viên. Cách tiếp cận component-based giúp tách các màn hình như nhật ký cảm xúc, bài đánh giá, tiến trình, kho tự chăm sóc và quản trị tri thức thành các thành phần tái sử dụng. TypeScript bổ sung kiểm tra kiểu tĩnh, hỗ trợ phát hiện sớm lỗi ở các contract API và mô hình dữ liệu nhạy cảm.
+
+\subsection{React Native và Expo}
+
+Phiên bản di động được phát triển bằng React Native và Expo. Việc dùng chung TypeScript, mô hình dữ liệu và một phần logic nghiệp vụ với Web giúp giảm chi phí bảo trì giữa hai nền tảng. Mobile App là điểm tiếp cận thuận tiện cho các tác vụ hằng ngày như ghi cảm xúc, xem xu hướng, thực hiện assessment và nhận thông báo.
+
+\subsection{Spring Boot và API Gateway}
+
+Các dịch vụ backend được hiện thực bằng Spring Boot. API Gateway là điểm vào thống nhất, thực hiện định tuyến, CORS và chuyển tiếp định danh đã được xác thực đến các dịch vụ nội bộ. Cách tổ chức này cho phép mỗi service có thể phát triển, kiểm thử và triển khai tương đối độc lập, đồng thời không để AI Service trở thành API công khai trực tiếp.
+
+\subsection{PostgreSQL, Flyway và pgvector}
+
+PostgreSQL được sử dụng để lưu dữ liệu nghiệp vụ; Flyway quản lý migration nhằm giữ cấu trúc dữ liệu nhất quán giữa các môi trường. Với AI Service, tiện ích \texttt{pgvector} lưu embedding và hỗ trợ truy xuất vector, còn PostgreSQL full-text search hỗ trợ truy vấn theo từ khóa \cite{postgres,pgvector}. Dữ liệu cá nhân và metadata nguồn tri thức được quản lý theo các miền trách nhiệm riêng.
+
+\subsection{Docker, Testcontainers và ONNX Runtime}
+
+Docker Compose hỗ trợ khởi tạo các thành phần hạ tầng trong môi trường phát triển. Testcontainers cho phép các kiểm thử tích hợp chạy trên PostgreSQL/pgvector cô lập thay vì phụ thuộc vào database cục bộ. Các mô hình wellness được đóng gói ở định dạng ONNX để chạy inference tại runtime; chúng chỉ cung cấp insight hỗ trợ tự theo dõi, không đưa ra chẩn đoán hay quyết định điều trị.
+
+\subsection{Gemini AI và Hybrid RAG}
+
+Gemini được dùng ở lớp sinh phản hồi, trong khi dữ liệu đầu vào được giới hạn bởi pipeline RAG. RAG đưa các chunk tài liệu liên quan vào ngữ cảnh sinh \cite{lewis2020}. MindCare kết hợp nhánh semantic (vector) và lexical (full-text) bằng Reciprocal Rank Fusion \cite{cormack2009}, giúp không phải cộng trực tiếp hai loại điểm có thang đo khác nhau.
+
+\section{Phân tích hệ thống}
+
+\subsection{Kiến trúc tổng quan}
+
+MindCare vận hành theo kiến trúc vi dịch vụ. Web React/TypeScript và Mobile React Native/Expo gửi yêu cầu qua API Gateway. Gateway định tuyến đến Auth Service, Emotion Service và AI Service. PostgreSQL là nơi lưu dữ liệu nghiệp vụ; AI Service sử dụng thêm pgvector cho kho tri thức, kết nối Gemini API để sinh nội dung và ONNX Runtime để chạy một số mô hình wellness.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{kientruchethong.png}
+  \caption{Kiến trúc triển khai tổng thể của MindCare. Các backend service, PostgreSQL và Mailpit được điều phối bằng Docker Compose trong môi trường phát triển.}
+  \label{fig:architecture}
+\end{figure*}
+
+\subsection{Phân tích thiết kế hệ thống}
+
+Hệ thống có hai nhóm tác nhân chính. Người dùng đăng ký, xác thực email, ghi nhật ký cảm xúc, theo dõi dữ liệu sức khỏe, thực hiện assessment, xem tiến trình, lập kế hoạch tự chăm sóc và trò chuyện cùng trợ lý AI. Quản trị viên quản lý người dùng, cấu hình bài đánh giá, nội dung tự chăm sóc và nguồn tri thức RAG.
+
+Các chức năng được thiết kế theo nguyên tắc mỗi service sở hữu dữ liệu trong miền nghiệp vụ của mình. Auth Service quản lý tài khoản và định danh. Emotion Service quản lý nhật ký, assessment, dữ liệu sức khỏe và kế hoạch chăm sóc. AI Service quản lý hội thoại, tài liệu tri thức, chỉ mục RAG và cơ chế safety guardrail. Điều này giúp kiểm soát quyền sở hữu dữ liệu và hạn chế sao chép thông tin nhạy cảm giữa các dịch vụ.
+
+% [HÌNH 2 CẦN CHÈN] Có thể dùng docs/user-screen-flow.mmd để render.
+\begin{figure}[t]
+  \centering
+  \figureplaceholder{44mm}{\textbf{Hình 2 cần chèn:} Sơ đồ use case/luồng màn hình của MindCare.\\
+  Nên thể hiện tác nhân User và Admin cùng các chức năng đăng nhập, nhật ký cảm xúc, assessment, sức khỏe, tự chăm sóc và AI chat.}
+  \caption{Sơ đồ use case hoặc luồng màn hình người dùng MindCare.}
+  \label{fig:usecase-placeholder}
+\end{figure}
+
+\subsection{Sơ đồ lớp và dữ liệu}
+
+Các thực thể cốt lõi bao gồm \texttt{User}, \texttt{EmotionJournal}, \texttt{HealthMetric}, \texttt{Assessment}, \texttt{AssessmentResult}, \texttt{SelfCarePlan}, \texttt{Conversation}, \texttt{Message}, \texttt{KnowledgeDocument} và \texttt{KnowledgeChunk}. Assessment được version hóa để kết quả luôn gắn với định nghĩa câu hỏi và policy chấm điểm tại thời điểm người dùng nộp bài. Knowledge document được phân thành các chunk có metadata nguồn để phục vụ truy xuất và trích dẫn.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{class.png}
+  \caption{Sơ đồ lớp và mô hình dữ liệu của MindCare.}
+  \label{fig:class-diagram}
+\end{figure*}
+
+\subsection{Hệ thống trợ lý tư vấn thông minh}
+
+Trợ lý AI hỗ trợ người dùng tìm hiểu kiến thức tự chăm sóc trong phạm vi của MindCare. Pipeline gồm: kiểm tra tín hiệu khủng hoảng; truy xuất tài liệu hợp lệ; tạo ngữ cảnh; sinh phản hồi; và kiểm tra trích dẫn hoặc fallback. Nguồn mới phải qua tiếp nhận, thẩm định, phê duyệt, chia đoạn và tạo embedding trước khi được truy xuất.
+
+Với chunk $c$ và danh sách kết quả từ vector search và lexical search, hệ thống hợp nhất thứ hạng theo
+\begin{equation}
+\operatorname{RRF}(c)=\sum_{b\in\{v,l\}:\,c\in L_b}\frac{1}{60+\operatorname{rank}_b(c)}.
+\label{eq:rrf}
+\end{equation}
+Vector search giúp tìm các cách diễn đạt gần nghĩa, còn full-text search hỗ trợ thuật ngữ rõ ràng như PHQ-9 hoặc GAD-7. Cấu hình hiện tại chia tài liệu theo ranh giới câu với kích thước mục tiêu 1.800 ký tự và overlap 250 ký tự. Các thông số này là cấu hình kỹ thuật, không phải bằng chứng về hiệu quả lâm sàng hoặc ưu thế của một thuật toán.
+
+% [HÌNH 4 CẦN CHÈN] Luồng RAG và Crisis Safety Gate.
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[font=\scriptsize,>=Latex,node distance=2.8mm,every node/.style={align=center}]
+    \tikzset{flowbox/.style={draw,rounded corners=1pt,text width=.83\columnwidth,inner sep=3pt,minimum height=5mm}}
+    \node[flowbox] (q) {Tin nhắn người dùng và ngữ cảnh hội thoại};
+    \node[flowbox,below=of q] (gate) {Crisis Safety Gate: NONE / CHECK\_IN / EXPLICIT / IMMINENT};
+    \node[flowbox,below=of gate] (ret) {Vector search + full-text search $\rightarrow$ RRF};
+    \node[flowbox,below=of ret] (gen) {Ngữ cảnh đã lọc $\rightarrow$ Gemini $\rightarrow$ kiểm tra trích dẫn/fallback};
+    \draw[->] (q)--(gate); \draw[->] (gate)--(ret); \draw[->] (ret)--(gen);
+  \end{tikzpicture}
+  \caption{Luồng xử lý của trợ lý AI MindCare.}
+  \label{fig:ai-flow}
+\end{figure}
+
+Trước khi gọi luồng sinh thông thường, \texttt{CrisisRiskDetector} định tuyến tin nhắn hiện tại thành \texttt{NONE}, \texttt{CHECK\_IN}, \texttt{EXPLICIT} hoặc \texttt{IMMINENT}. Các mức này là trạng thái xử lý phần mềm, không phải chẩn đoán. Với mức có tín hiệu rõ ràng, client hiển thị hướng dẫn an toàn để người dùng tự chọn hành động hỗ trợ phù hợp; MindCare không tự gọi cấp cứu hoặc tự thông báo cho bên thứ ba. Thiết kế này phù hợp với nguyên tắc quản trị rủi ro AI theo ngữ cảnh sử dụng \cite{nist2023}.
+
+\subsection{Kiến trúc triển khai và quy trình vận hành}
+
+Các backend service có thể chạy bằng Spring Boot, trong khi PostgreSQL, pgvector, Mailpit và các công cụ hỗ trợ được khởi tạo qua Docker Compose. Migration được áp dụng khi service khởi động. Các kiểm thử tích hợp sử dụng database container cô lập, không ghi vào dữ liệu người dùng. Quy trình chạy cục bộ gồm cấu hình biến môi trường, khởi động hạ tầng, kiểm tra health endpoint và ghi log theo từng service.
+
+\section{Kết quả hiện thực}
+
+\subsection{Cấu hình phần cứng, phần mềm}
+
+Hệ thống được phát triển và kiểm tra trên môi trường Windows 11, Java 21, Node.js 20+, Python 3.11+ và Docker Desktop. Frontend sử dụng React/TypeScript và React Native/Expo. Backend dùng Spring Boot, PostgreSQL và Flyway; AI Service sử dụng pgvector, Gemini API và ONNX Runtime. Gemini API chỉ cần thiết khi bật tính năng hội thoại AI; các chức năng còn lại có thể chạy trong môi trường phát triển cục bộ.
+
+\subsection{Màn hình hiện thực}
+
+\textit{1) Không gian người dùng trên Web}\par
+% [HÌNH 5 CẦN CHÈN] Ảnh dashboard/ProgressPage Web thực tế.
+\begin{figure}[t]
+  \centering
+  \figureplaceholder{45mm}{\textbf{Hình 5 cần chèn:} Giao diện không gian người dùng hoặc trang tiến trình trên Web.}
+  \caption{Giao diện Web MindCare.}
+  \label{fig:web-placeholder}
+\end{figure}
+
+\textit{2) Màn hình nhật ký cảm xúc và bài đánh giá}\par
+% [HÌNH 6 CẦN CHÈN] Ảnh emotion journal hoặc assessment thực tế.
+\begin{figure}[t]
+  \centering
+  \figureplaceholder{45mm}{\textbf{Hình 6 cần chèn:} Giao diện ghi nhật ký cảm xúc hoặc thực hiện assessment.}
+  \caption{Giao diện theo dõi và tự đánh giá của MindCare.}
+  \label{fig:assessment-placeholder}
+\end{figure}
+
+\textit{3) Màn hình trò chuyện với trợ lý AI}\par
+% [HÌNH 7 CẦN CHÈN] Ảnh AI chat có trích dẫn và trạng thái safety.
+\begin{figure}[t]
+  \centering
+  \figureplaceholder{45mm}{\textbf{Hình 7 cần chèn:} Giao diện hội thoại AI, nguồn tham khảo và trạng thái an toàn.}
+  \caption{Giao diện trợ lý AI của MindCare.}
+  \label{fig:chat-placeholder}
+\end{figure}
+
+\textit{4) Màn hình Mobile}\par
+% [HÌNH 8 CẦN CHÈN] Ảnh đăng nhập hoặc Progress Screen trên React Native.
+\begin{figure}[t]
+  \centering
+  \figureplaceholder{45mm}{\textbf{Hình 8 cần chèn:} Giao diện đăng nhập, nhật ký hoặc tiến trình trên Mobile App.}
+  \caption{Giao diện Mobile của MindCare.}
+  \label{fig:mobile-placeholder}
+\end{figure}
+
+\subsection{Kiểm thử chức năng}
+
+Các luồng cần kiểm thử gồm đăng ký/xác minh email/đăng nhập; quyền sở hữu nhật ký và dữ liệu sức khỏe; nộp assessment; quản lý tài liệu RAG; truy xuất và trích dẫn; cùng định tuyến các trạng thái safety. Kết quả định lượng, nếu được trình bày ở phần này, phải lấy từ một lần chạy có thể tái lập và nêu rõ môi trường đo. Không dùng số liệu minh họa thay cho số liệu thực đo.
+
+\section{Thực nghiệm}
+
+% Phần V sẽ được bổ sung sau khi có corpus, bộ nhãn và kết quả đo tái lập.
+
+\section{Kết luận và hướng phát triển}
+
+% Phần VI sẽ được bổ sung sau khi hoàn thiện phần thực nghiệm.
+
+\begin{thebibliography}{00}
+\bibitem{lewis2020} P. Lewis \textit{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Advances in Neural Information Processing Systems}, vol. 33, pp. 9459--9474, 2020.
+\bibitem{cormack2009} G. V. Cormack, C. L. A. Clarke, and S. Buettcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in \emph{Proceedings of the 32nd ACM SIGIR}, 2009, pp. 758--759.
+\bibitem{kroenke2001} K. Kroenke, R. L. Spitzer, and J. B. W. Williams, ``The PHQ-9: Validity of a brief depression severity measure,'' \emph{Journal of General Internal Medicine}, vol. 16, no. 9, pp. 606--613, 2001.
+\bibitem{spitzer2006} R. L. Spitzer, K. Kroenke, J. B. W. Williams, and B. L\"owe, ``A brief measure for assessing generalized anxiety disorder: The GAD-7,'' \emph{Archives of Internal Medicine}, vol. 166, no. 10, pp. 1092--1097, 2006.
+\bibitem{topp2015} C. W. Topp, S. D. \O{}stergaard, S. S\o{}ndergaard, and P. Bech, ``The WHO-5 Well-Being Index: A systematic review of the literature,'' \emph{Psychotherapy and Psychosomatics}, vol. 84, no. 3, pp. 167--176, 2015.
+\bibitem{cohen1983} S. Cohen, T. Kamarck, and R. Mermelstein, ``A global measure of perceived stress,'' \emph{Journal of Health and Social Behavior}, vol. 24, no. 4, pp. 385--396, 1983.
+\bibitem{nist2023} National Institute of Standards and Technology, \emph{Artificial Intelligence Risk Management Framework (AI RMF 1.0)}, NIST AI 100-1, 2023.
+\bibitem{postgres} PostgreSQL Global Development Group, ``Full text search,'' \emph{PostgreSQL Documentation}, ch. 12. [Online]. Available: \url{https://www.postgresql.org/docs/15/textsearch.html}.
+\bibitem{pgvector} A. Kane, ``pgvector: Open-source vector similarity search for Postgres,'' project documentation. [Online]. Available: \url{https://github.com/pgvector/pgvector}.
+\end{thebibliography}
+
+\end{document}

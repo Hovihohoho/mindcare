@@ -11,8 +11,10 @@ export type ProgressData = {
   currentCheckIns: number;
   previousCheckIns: number;
   emotionTrends: EmotionTrendPoint[];
+  dailyEmotion: EmotionTrendPoint[];
   currentHealth: Record<string, HealthTrendPoint[]>;
   previousHealth: Record<string, HealthTrendPoint[]>;
+  dailyHealth: Record<string, HealthTrendPoint[]>;
   latestAssessment: AssessmentResult | null;
   carePlans: CarePlan[];
   latestStressPrediction: StoredStressPredictionDetail | null;
@@ -34,11 +36,13 @@ async function optionalPlans(token: string) {
 
 export const progressService = {
   async get(token: string): Promise<ProgressData> {
-    const current = range(0, 7), previous = range(7, 7), history = range(0, 90);
-    const [currentEmotion, previousEmotion, currentHealth, previousHealth, assessments, carePlans, latestStressPrediction, stressPredictions] = await Promise.all([
+    const current = range(0, 7), previous = range(7, 7), daily = range(0, 28), history = range(0, 90);
+    const [currentEmotion, previousEmotion, dailyEmotion, currentHealth, previousHealth, dailyHealth, assessments, carePlans, latestStressPrediction, stressPredictions] = await Promise.all([
       emotionService.trends(token, current.from, current.to), emotionService.trends(token, previous.from, previous.to),
+      emotionService.trends(token, daily.from, daily.to),
       Promise.all(metrics.map(async (metric) => [metric, await healthApi.trends(token, metric, current.from, current.to)] as const)),
       Promise.all(metrics.map(async (metric) => [metric, await healthApi.trends(token, metric, previous.from, previous.to)] as const)),
+      Promise.all(metrics.map(async (metric) => [metric, await healthApi.trends(token, metric, daily.from, daily.to)] as const)),
       assessmentService.history(token, history.from, history.to), optionalPlans(token),
       stressApi.latest(token).catch(() => null),
       stressApi.history(token, 28).catch(() => []),
@@ -46,8 +50,8 @@ export const progressService = {
     return {
       currentCheckIns: currentEmotion.reduce((sum, point) => sum + point.count, 0),
       previousCheckIns: previousEmotion.reduce((sum, point) => sum + point.count, 0),
-      emotionTrends: currentEmotion,
-      currentHealth: Object.fromEntries(currentHealth), previousHealth: Object.fromEntries(previousHealth),
+      emotionTrends: currentEmotion, dailyEmotion,
+      currentHealth: Object.fromEntries(currentHealth), previousHealth: Object.fromEntries(previousHealth), dailyHealth: Object.fromEntries(dailyHealth),
       latestAssessment: assessments.items[0] ?? null, carePlans,
       latestStressPrediction,
       stressPredictions,

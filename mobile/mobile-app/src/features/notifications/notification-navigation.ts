@@ -2,6 +2,10 @@ import type { Href } from 'expo-router';
 
 // Both Expo responses and inbox actionUrl use this allowlist of mobile destinations.
 export function notificationDestination(url: unknown): Href | null {
+  if (typeof url === 'string') {
+    const match = url.match(/^\/progress\?date=(\d{4}-\d{2}-\d{2})$/);
+    if (match) return { pathname: '/(tabs)/progress', params: { date: match[1] } };
+  }
   if (url === '/emotion') return { pathname: '/(tabs)/journal', params: { checkIn: 'true' } };
   if (url === '/care-plan') return '/(tabs)/assessments';
   if (url === '/health-connect') return '/(tabs)/health-connect';

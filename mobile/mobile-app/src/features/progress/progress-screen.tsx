@@ -1,9 +1,9 @@
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5
  * genre: modern-minimal · macrostructure: Native Content Flow · design-system: design.md
  */
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { SectionHeader } from '@/components/section-header';
@@ -49,6 +49,7 @@ function weeklyStress(predictions: StoredStressPredictionDetail[]) {
 export function ProgressScreen() {
   const { session } = useAuth();
   const router = useRouter();
+  const { date } = useLocalSearchParams<{ date?: string }>();
   const [data, setData] = useState<ProgressData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -74,6 +75,13 @@ export function ProgressScreen() {
   const weeklyStepsBaseline = average(data?.currentHealth.STEP_COUNT);
   const dailyPredictions = data?.stressPredictions.slice(0, 7) ?? [];
   const weeklyPredictions = weeklyStress(data?.stressPredictions ?? []);
+  const daily = new Map<string, { emotion?: { averageScore: number | null; count: number }; steps?: number; sleep?: number; stress?: StoredStressPredictionDetail }>();
+  const rowFor = (day: string) => { const row = daily.get(day) ?? {}; daily.set(day, row); return row; };
+  data?.dailyEmotion.forEach((point) => { rowFor(point.periodStart.slice(0, 10)).emotion = point; });
+  data?.dailyHealth.STEP_COUNT?.forEach((point) => { rowFor(point.periodStart.slice(0, 10)).steps = point.value; });
+  data?.dailyHealth.SLEEP_SESSION?.forEach((point) => { rowFor(point.periodStart.slice(0, 10)).sleep = point.value; });
+  data?.stressPredictions.forEach((point) => { rowFor(point.featureDate).stress = point; });
+  const dailyRows = [...daily.entries()].sort(([left], [right]) => right.localeCompare(left));
   const trendItems = [
     { label: 'Giấc ngủ', value: sleep ? `${format(sleep / 60, 1)} giờ` : 'Chưa có', detail: 'Tổng thời lượng trong 7 ngày gần nhất' },
     { label: 'Hoạt động', value: `${format(steps)} bước`, detail: exercise ? `${format(exercise)} phút vận động đã đồng bộ` : 'Chưa có dữ liệu vận động' },
@@ -98,6 +106,16 @@ export function ProgressScreen() {
         <View style={styles.chartCard}>
           <EmotionTrendChart points={data?.emotionTrends ?? []} />
           <Text style={styles.caption}>{data?.currentCheckIns ?? 0} check-in trong tuần · Dữ liệu giúp bạn theo dõi, không dùng để chẩn đoán.</Text>
+        </View>
+
+        <View style={styles.rule} />
+        <SectionHeader title="Chỉ số từng ngày" />
+        <View style={styles.list}>
+          {dailyRows.length ? dailyRows.map(([day, item], index) => <Pressable key={day} style={[styles.trend, index < dailyRows.length - 1 && styles.trendRule, date === day && styles.selectedDay]}>
+            <Text style={styles.trendLabel}>{new Date(`${day}T12:00:00`).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })}</Text>
+            <Text style={styles.trendValue}>Cảm xúc: {item.emotion?.count ? `${item.emotion.averageScore ?? 0}/2 · ${item.emotion.count} check-in` : '—'} · AI: {item.stress ? `${item.stress.stressScore}/5` : '—'}</Text>
+            <Text style={styles.trendDetail}>Bước: {item.steps === undefined ? '—' : format(item.steps)} · Ngủ: {item.sleep === undefined ? '—' : `${format(item.sleep / 60, 1)} giờ`}</Text>
+          </Pressable>) : <View style={styles.trend}><Text style={styles.trendDetail}>Chưa có chỉ số theo ngày.</Text></View>}
         </View>
 
         <View style={styles.rule} />
@@ -167,6 +185,7 @@ const styles = StyleSheet.create({
   list: { backgroundColor: colors.surfaceMuted, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, marginTop: spacing.md },
   trend: { padding: spacing.md },
   trendRule: { borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  selectedDay: { backgroundColor: colors.brandSoft },
   trendLabel: { color: colors.muted, fontFamily: fonts.semibold, fontSize: type.caption },
   trendValue: { color: colors.ink, fontFamily: fonts.bold, fontSize: 17, marginTop: 6 },
   trendDetail: { color: colors.muted, fontFamily: fonts.regular, fontSize: type.caption, marginTop: 4 },

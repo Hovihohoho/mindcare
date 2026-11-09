@@ -4,8 +4,10 @@ import com.mindcare.emotionservice.stressprediction.dto.StoreStressPredictionReq
 import com.mindcare.emotionservice.stressprediction.dto.StressPredictionRecordResponse;
 import com.mindcare.emotionservice.stressprediction.entity.PmdataStressPredictionEntity;
 import com.mindcare.emotionservice.stressprediction.repository.PmdataStressPredictionRepository;
+import com.mindcare.emotionservice.stressprediction.event.StressPredictionAlertEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class StressPredictionRecordService {
     private final PmdataStressPredictionRepository repository;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     // Tạo mới hoặc cập nhật kết quả theo người dùng, ngày dữ liệu và phiên bản mô hình.
     @Transactional
@@ -30,6 +33,10 @@ public class StressPredictionRecordService {
                 .orElseGet(() -> new PmdataStressPredictionEntity(userId, request));
         prediction.update(request);
         prediction = repository.saveAndFlush(prediction);
+        if (prediction.requiresNewNotification()) {
+            events.publishEvent(new StressPredictionAlertEvent(prediction.getId(), userId,
+                    prediction.getFeatureDate(), prediction.getStressScore(), prediction.getAlertLevel()));
+        }
         return response(prediction);
     }
 

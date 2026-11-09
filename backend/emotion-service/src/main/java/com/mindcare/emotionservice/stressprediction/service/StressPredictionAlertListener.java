@@ -22,7 +22,7 @@ public class StressPredictionAlertListener {
     public void afterPredictionCommitted(StressPredictionAlertEvent event) {
         try {
             notificationIntentClient.requestStressPrediction(
-                    event.userId(), event.predictionId(), event.stressScore(), event.alertLevel());
+                    event.userId(), event.predictionId(), event.featureDate(), event.stressScore(), event.alertLevel());
             recordService.markNotified(event.predictionId(), event.stressScore());
         } catch (RuntimeException exception) {
             log.warn("PMData stress notification failed for predictionId={} userId={}",

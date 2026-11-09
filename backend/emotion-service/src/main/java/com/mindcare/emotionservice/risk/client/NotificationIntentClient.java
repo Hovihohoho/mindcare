@@ -7,6 +7,7 @@ import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 
 // Gửi yêu cầu tạo thông báo sức khỏe và dự đoán căng thẳng tới auth-service.
 @Component
@@ -40,7 +41,7 @@ public class NotificationIntentClient {
     }
 
     // Yêu cầu tạo thông báo cho kết quả dự đoán căng thẳng.
-    public void requestStressPrediction(UUID userId, UUID predictionId, int stressScore, String alertLevel) {
+    public void requestStressPrediction(UUID userId, UUID predictionId, LocalDate featureDate, int stressScore, String alertLevel) {
         UUID notificationEventId = UUID.nameUUIDFromBytes(
                 (predictionId + ":score:" + stressScore).getBytes(StandardCharsets.UTF_8));
         String title = stressScore == 5 ? "Mức stress PMData rất cao" : "Mức stress PMData cao";
@@ -50,7 +51,7 @@ public class NotificationIntentClient {
                 .uri("/api/auth/internal/notifications")
                 .header("X-Internal-Secret", internalSecret)
                 .body(new NotificationRequest(
-                        notificationEventId, userId, "PMDATA_STRESS_ALERT", title, message, "/health-connect"))
+                        notificationEventId, userId, "PMDATA_STRESS_ALERT", title, message, "/progress?date=" + featureDate))
                 .retrieve()
                 .toBodilessEntity();
     }
