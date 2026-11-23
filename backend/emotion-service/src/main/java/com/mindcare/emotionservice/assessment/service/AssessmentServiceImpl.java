@@ -391,6 +391,17 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     @Override
+    @Transactional
+    public void deleteArchivedAssessment(UUID assessmentId) {
+        AssessmentEntity assessment = findAssessment(assessmentId);
+        if (assessment.getStatus() != AssessmentStatus.ARCHIVED) {
+            throw invalidTransition("Only an archived assessment can be deleted");
+        }
+        assessment.softDelete(OffsetDateTime.now(clock));
+        assessmentRepository.saveAndFlush(assessment);
+    }
+
+    @Override
     public AdminAssessmentResponse getAssessmentForAdmin(UUID assessmentId) {
         return toAdminResponse(findAssessment(assessmentId));
     }

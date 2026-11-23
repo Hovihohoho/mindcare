@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import type { AuthUser, UpdateProfileInput } from '@/features/auth/auth.types';
 import { AuthServiceError, authService } from '@/services/auth/auth.service';
 import { API_URL } from '@/services/api/api.config';
+import { goBackOr } from '@/navigation/back-navigation';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
 
 type Gender = 'MALE' | 'FEMALE' | 'OTHER' | '';
@@ -47,6 +48,7 @@ function validate(form: ProfileForm): ProfileErrors {
 }
 
 export default function ProfileScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session, status, updateProfile } = useAuth();
   const [form, setForm] = useState<ProfileForm>({ fullName: '', phone: '', birthDate: '', gender: '', address: '', bio: '' });
   const [errors, setErrors] = useState<ProfileErrors>({});
@@ -62,7 +64,7 @@ export default function ProfileScreen() {
   }, [session?.user]);
 
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
-  if (status === 'loading' || !session) return <AppScreen><ScreenHeader title="Thông tin cá nhân" onBack={() => router.back()} /><SkeletonList rows={3} /></AppScreen>;
+  if (status === 'loading' || !session) return <AppScreen><ScreenHeader title="Thông tin cá nhân" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} /><SkeletonList rows={3} /></AppScreen>;
 
   const change = (key: keyof ProfileForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -123,7 +125,7 @@ export default function ProfileScreen() {
     : null;
 
   return <AppScreen>
-    <ScreenHeader title="Thông tin cá nhân" onBack={() => router.back()} />
+    <ScreenHeader title="Thông tin cá nhân" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>Cập nhật những thông tin hồ sơ MindCare hỗ trợ.</Text>
       <View style={styles.avatarBlock}>

@@ -5,10 +5,21 @@ import com.mindcare.auth_service.repository.AdminAuditLogRepository;
 import com.mindcare.auth_service.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class AuditService {
+    private static final Map<String, Set<String>> ADMIN_RECORDED_ACTIONS = Map.of(
+            "ASSESSMENT", Set.of("PUBLISH_ASSESSMENT", "ARCHIVE_ASSESSMENT", "DELETE_ASSESSMENT"),
+            "AI_DOCUMENT", Set.of("UPLOAD_AI_DOCUMENT", "CREATE_AI_DOCUMENT", "REINDEX_AI_DOCUMENT",
+                    "ENABLE_AI_DOCUMENT", "DISABLE_AI_DOCUMENT", "DELETE_AI_DOCUMENT")
+    );
+
     private final AdminAuditLogRepository repository;
     private final UserRepository userRepository;
 
@@ -20,5 +31,12 @@ public class AuditService {
         log.setTargetId(targetId);
         log.setDetail(detail);
         repository.save(log);
+    }
+
+    public void recordAdminAction(String adminEmail, String action, String targetType, String targetId, String detail) {
+        if (!ADMIN_RECORDED_ACTIONS.getOrDefault(targetType, Set.of()).contains(action)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported admin audit action");
+        }
+        record(adminEmail, action, targetType, targetId, detail);
     }
 }

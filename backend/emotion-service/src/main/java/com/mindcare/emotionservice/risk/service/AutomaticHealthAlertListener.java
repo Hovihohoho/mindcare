@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.scheduling.annotation.Async;
 
 // Tự động phân tích chỉ số sức khỏe sau khi đồng bộ thành công.
 @Component
@@ -21,6 +22,7 @@ public class AutomaticHealthAlertListener {
 
     // Sau khi commit, phân tích chỉ số và yêu cầu thông báo cho các cảnh báo mới.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async
     public void afterHealthMetricsCommitted(HealthMetricsSynchronizedEvent event) {
         try {
             for (RiskAlertResponse alert : riskService.analyzeHealthBenchmarks(event.userId())) {

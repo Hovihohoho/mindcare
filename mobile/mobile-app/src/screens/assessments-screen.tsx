@@ -7,6 +7,7 @@ import { useAuthenticatedList } from '@/hooks/use-authenticated-list';
 import { assessmentService, type AssessmentSummary } from '@/services/assessment/assessment.service';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
 import { ActionButton } from '@/components/buttons';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 
 type AssessmentItem = AssessmentSummary & { completed: boolean; questionCount: number };
 
@@ -30,7 +31,7 @@ export default function AssessmentsScreen() {
 
   return (
     <AppScreen>
-      <ActionButton label="Xem lịch sử kết quả" tone="secondary" onPress={() => router.push('/assessment-history')} />
+      <ActionButton label="Xem lịch sử kết quả" tone="secondary" onPress={() => router.push({ pathname: '/assessment-history', params: { returnTo: '/(tabs)/assessments' } })} />
       {loading ? <SkeletonList rows={3} /> : error ? (
         <DataFeedback actionLabel="Thử lại" description={error} kind="error" onAction={() => void reload()} title="Thư viện chưa được tải" />
       ) : data.length === 0 ? (
@@ -42,8 +43,8 @@ export default function AssessmentsScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void reload(true)} refreshing={refreshing} tintColor={colors.brand} />}
-          ListHeaderComponent={<View style={styles.pageIntro}><Text style={styles.eyebrow}>TỰ ĐÁNH GIÁ</Text><Text accessibilityRole="header" style={styles.pageTitle}>Hiểu rõ hơn điều bạn đang trải qua</Text><Text style={styles.intro}>Các bảng hỏi chỉ giúp bạn tự nhìn nhận, không thay thế chẩn đoán chuyên môn.</Text><View style={styles.rule} /></View>}
-          renderItem={({ item, index }) => <AssessmentItemRow first={index === 0} item={item} last={index === data.length - 1} onPress={() => router.push({ pathname: '/assessment/[code]', params: { code: item.code } })} />}
+          ListHeaderComponent={<View style={styles.pageIntro}><View style={styles.headingRow}><View style={styles.headingCopy}><Text style={styles.eyebrow}>TỰ ĐÁNH GIÁ</Text><Text accessibilityRole="header" style={styles.pageTitle}>Hiểu rõ hơn điều bạn đang trải qua</Text></View><NotificationBell /></View><Text style={styles.intro}>Các bảng hỏi chỉ giúp bạn tự nhìn nhận, không thay thế chẩn đoán chuyên môn.</Text><View style={styles.rule} /></View>}
+          renderItem={({ item, index }) => <AssessmentItemRow first={index === 0} item={item} last={index === data.length - 1} onPress={() => router.push({ pathname: '/assessment/[code]', params: { code: item.code, returnTo: '/(tabs)/assessments' } })} />}
           ListFooterComponent={(
             <View style={styles.disclaimer}>
               <Ionicons color={colors.muted} name="information-circle-outline" size={19} />
@@ -76,6 +77,8 @@ function AssessmentItemRow({ item, onPress, first, last }: { item: AssessmentIte
 const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.page, paddingBottom: 96 },
   pageIntro: { paddingTop: spacing.sm },
+  headingRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
+  headingCopy: { flex: 1, minWidth: 0 },
   eyebrow: { color: colors.muted, fontFamily: fonts.semibold, fontSize: type.caption, letterSpacing: .7 },
   pageTitle: { color: colors.ink, fontFamily: fonts.bold, fontSize: type.title, letterSpacing: -.8, lineHeight: 38, marginTop: spacing.xxs },
   intro: { color: colors.muted, fontFamily: fonts.regular, fontSize: type.body, lineHeight: 23, marginTop: spacing.xs },

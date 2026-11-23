@@ -26,4 +26,8 @@ public class UserSession {
     private OffsetDateTime expiresAt;
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
+    @Column(name = "refresh_token_hash", length = 64)
+    private String refreshTokenHash;
+    @Column(name = "refresh_expires_at")
+    private OffsetDateTime refreshExpiresAt;
 }

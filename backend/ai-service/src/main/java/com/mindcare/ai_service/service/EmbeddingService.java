@@ -72,6 +72,7 @@ public class EmbeddingService {
             documentRepository.save(document);
             return false;
         }
+        document.setActive(true);
         document.setProcessingStatus("PROCESSING");
         document.setProcessingError(null);
         documentRepository.saveAndFlush(document);
@@ -82,6 +83,7 @@ public class EmbeddingService {
             documentRepository.save(document);
             return true;
         } catch (RuntimeException exception) {
+            document.setActive(false);
             document.setProcessingStatus("FAILED");
             String message = exception.getMessage();
             document.setProcessingError(message == null ? "Không thể tạo embedding"

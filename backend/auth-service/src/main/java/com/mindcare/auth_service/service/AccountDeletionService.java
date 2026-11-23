@@ -90,7 +90,7 @@ public class AccountDeletionService {
                       next_attempt_at=CURRENT_TIMESTAMP + LEAST(attempts * 30, 3600) * INTERVAL '1 second'
                     WHERE user_id=?
                     """, userId);
-            log.warn("account_erasure outcome=retry_pending");
+            log.warn("account_erasure outcome=retry_pending reason={}", failure.getClass().getSimpleName());
         }
     }
 

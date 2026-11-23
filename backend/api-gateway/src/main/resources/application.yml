@@ -17,6 +17,7 @@ spring:
               '[/**]':
                 allowedOrigins:
                   - ${FRONTEND_URL:http://localhost:5173}
+                allowCredentials: true
                 allowedMethods:
                   - GET
                   - POST

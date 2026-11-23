@@ -10,6 +10,9 @@ import com.mindcare.auth_service.repository.RoleRepository;
 import com.mindcare.auth_service.repository.UserRepository;
 import com.mindcare.auth_service.service.AccountService;
 import com.mindcare.auth_service.service.AuditService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -108,12 +112,20 @@ public class AdminManagementController {
     }
 
     @GetMapping("/audit-logs")
+    @Transactional(readOnly = true)
     public ApiResponse<Page<AuditResponse>> auditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "30") int size) {
         return ApiResponse.success("Nhật ký quản trị",
                 auditRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(
                         Math.max(page, 0), Math.min(Math.max(size, 1), 100))).map(AuditResponse::from));
+    }
+
+    @PostMapping("/audit-logs")
+    public ApiResponse<Void> recordAdminAction(Authentication auth, @Valid @RequestBody AuditRequest request) {
+        auditService.recordAdminAction(auth.getName(), request.action(), request.targetType(),
+                request.targetId(), request.detail());
+        return ApiResponse.success("Đã ghi nhận hoạt động quản trị", null);
     }
 
     private User find(UUID id) {
@@ -123,6 +135,11 @@ public class AdminManagementController {
 
     public record ActiveRequest(boolean active) {}
     public record RoleRequest(String role) {}
+    public record AuditRequest(
+            @NotBlank @Size(max = 80) String action,
+            @NotBlank @Size(max = 30) String targetType,
+            @NotBlank @Size(max = 120) String targetId,
+            @Size(max = 500) String detail) {}
     public record AuditResponse(UUID id, String adminEmail, String action, String targetType,
                                 String targetId, String detail, OffsetDateTime createdAt) {
         static AuditResponse from(AdminAuditLog log) {

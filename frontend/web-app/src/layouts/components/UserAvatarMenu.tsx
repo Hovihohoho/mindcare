@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, LogOut, Settings, UserRound } from "lucide-react";
+import { Bookmark, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Avatar, cn } from "@/shared";
 import { tokenStorage } from "@/shared/lib/storage";
-import { authApi } from "@/features/auth";
+import { authApi, useCurrentUser } from "@/features/auth";
 
 interface UserAvatarMenuProps {
   fallback: string;
@@ -22,6 +22,8 @@ export function UserAvatarMenu({ fallback, avatarUrl }: UserAvatarMenuProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
+  const isAdmin = currentUser.data?.role === "ROLE_ADMIN";
 
   useEffect(() => {
     if (!open) return;
@@ -82,6 +84,20 @@ export function UserAvatarMenu({ fallback, avatarUrl }: UserAvatarMenuProps) {
             : "invisible -translate-y-1 scale-95 opacity-0",
         )}
       >
+        {isAdmin && (
+          <>
+            <Link
+              role="menuitem"
+              to="/admin"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-4 px-4 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
+            >
+              <LayoutDashboard className="size-5 text-brand-600" />
+              Trang quản trị
+            </Link>
+            <div className="mx-4 my-1 h-px bg-neutral-200" />
+          </>
+        )}
         {menuItems.map(({ icon: Icon, label, to }) => (
           <Link
             key={to}

@@ -56,7 +56,7 @@ export function HealthConnectGate() {
     <View pointerEvents="box-none" style={[styles.host, { top: insets.top + spacing.xs }]}>
       <View style={styles.banner}>
         <Ionicons color={colors.brandDark} name={background ? 'cloud-offline-outline' : 'fitness-outline'} size={22} />
-        <Pressable style={styles.body} onPress={() => router.push('/health-connect')}>
+        <Pressable style={styles.body} onPress={() => router.push({ pathname: '/health-connect', params: { returnTo: pathname } })}>
           <Text style={styles.title}>{background ? 'Theo dõi liên tục đang tắt' : 'Kết nối dữ liệu sức khỏe'}</Text>
           <Text style={styles.copy}>{background ? 'Dữ liệu vẫn cập nhật khi bạn mở ứng dụng.' : 'Cho phép MindCare đọc dữ liệu bạn chọn.'}</Text>
         </Pressable>

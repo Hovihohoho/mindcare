@@ -1,107 +1,106 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Button, Card, getApiErrorMessage, Input, Loading, PageHeader, Textarea } from "@/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { Button, Card, getApiErrorMessage, Loading, PageHeader } from "@/shared";
 import { adminApi } from "../api/admin.api";
+import { AdminActivitySection } from "../components/AdminActivitySection";
 
 export function AdminContentPage() {
-  const [documentMessage, setDocumentMessage] = useState("");
-  const [creating, setCreating] = useState(false);
-  const docs = useQuery({ queryKey: ["admin-ai-documents"], queryFn: adminApi.documents });
+  const [message, setMessage] = useState("");
+  const queryClient = useQueryClient();
   const assessments = useQuery({ queryKey: ["admin-assessments"], queryFn: adminApi.assessments });
 
-  async function runAction(action: () => Promise<void>, refresh: () => Promise<unknown>, success: string) {
-    setDocumentMessage("");
+  async function runAction(action: () => Promise<void>, success: string) {
+    setMessage("");
     try {
       await action();
-      await refresh();
-      setDocumentMessage(success);
+      await assessments.refetch();
+      await queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+      setMessage(success);
     } catch (error) {
-      setDocumentMessage(getApiErrorMessage(error, "Không thể thực hiện thao tác."));
+      setMessage(getApiErrorMessage(error, "Không thể thực hiện thao tác. Vui lòng thử lại."));
     }
   }
 
-  async function create(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    setCreating(true);
-    setDocumentMessage("");
-    try {
-      const document = await adminApi.createDocument({
-        title: String(data.get("title")),
-        content: String(data.get("content")),
-        sourceUrl: String(data.get("sourceUrl")),
-        documentType: String(data.get("documentType") || "SELF_CARE_ARTICLE"),
-        active: true,
-      });
-      form.reset();
-      await docs.refetch();
-      setDocumentMessage(document.processingStatus === "FAILED"
-        ? "Đã lưu tài liệu nhưng chưa thể lập chỉ mục. Hãy kiểm tra GEMINI_API_KEY rồi thử lại."
-        : document.processingStatus === "PENDING_REVIEW"
-          ? "Đã lưu nội dung và chuyển sang bước chờ kiểm duyệt."
-          : "Đã thêm và lập chỉ mục tài liệu AI.");
-    } catch {
-      setDocumentMessage("Không thể thêm tài liệu AI. Vui lòng kiểm tra AI Service và dữ liệu nhập.");
-    } finally {
-      setCreating(false);
-    }
-  }
+  if (assessments.isLoading) return <Loading />;
 
-  if (docs.isLoading || assessments.isLoading) return <Loading />;
   return (
-    <div className="space-y-8">
-      <PageHeader title="Nội dung tâm lý và tài liệu AI" description="Quản lý bài đánh giá và dữ liệu kiến thức của AI." />
-      <Card className="p-6">
-        <h2 className="text-xl font-bold">Bài đánh giá tâm lý</h2>
-        <div className="mt-4 divide-y">
-          {assessments.data?.map((item) => (
-            <div className="flex items-center justify-between py-4" key={item.id}>
-              <div><b>{item.title}</b><p className="text-sm text-muted">{item.code} · v{item.version} · {item.status}</p></div>
-              <div className="flex gap-2">
-                <Button onClick={() => { void runAction(() => adminApi.publishAssessment(item.id), () => assessments.refetch(), "Đã xuất bản bài đánh giá."); }} variant="outline">Xuất bản</Button>
-                <Button onClick={() => { void runAction(() => adminApi.archiveAssessment(item.id), () => assessments.refetch(), "Đã lưu trữ bài đánh giá."); }} variant="outline">Lưu trữ</Button>
-              </div>
-            </div>
-          ))}
+    <div className="space-y-7">
+      <PageHeader
+        title="Bài đánh giá tâm lý"
+        description="Quản lý trạng thái xuất bản của các bài đánh giá. Tài liệu AI được quản lý riêng trong mục Tài liệu AI."
+      />
+
+      {message && <p aria-live="polite" className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-800">{message}</p>}
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Danh sách bài đánh giá</h2>
+            <p className="mt-1 text-sm text-slate-500">Xuất bản bài đã lưu trữ hoặc lưu trữ bài đang phát hành.</p>
+          </div>
+          <span className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500">{assessments.data?.length ?? 0} bài</span>
         </div>
+
+        {assessments.data?.length ? (
+          <div className="divide-y divide-slate-100">
+            {assessments.data.map((item) => {
+              const status = item.status.toUpperCase();
+              const isPublished = status === "PUBLISHED";
+              const isArchived = status === "ARCHIVED";
+
+              return (
+                <div className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center" key={item.id}>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-bold text-slate-900">{item.title}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      <span>{item.code}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Phiên bản {item.version}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={`rounded-full px-2 py-0.5 font-semibold ${isPublished ? "bg-emerald-50 text-emerald-700" : isArchived ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-700"}`}>
+                        {item.status}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      disabled={isPublished}
+                      onClick={() => { void runAction(() => adminApi.publishAssessment(item.id, item.title), "Đã xuất bản bài đánh giá."); }}
+                      variant="outline"
+                    >
+                      Xuất bản
+                    </Button>
+                    <Button
+                      disabled={isArchived}
+                      onClick={() => { void runAction(() => adminApi.archiveAssessment(item.id, item.title), "Đã lưu trữ bài đánh giá."); }}
+                      variant="outline"
+                    >
+                      Lưu trữ
+                    </Button>
+                    {isArchived && (
+                      <Button
+                        leftIcon={<Trash2 className="size-4" />}
+                        onClick={() => {
+                          if (window.confirm(`Xóa bài đánh giá “${item.title}”? Bài sẽ bị ẩn khỏi danh sách, còn kết quả lịch sử vẫn được giữ.`)) {
+                            void runAction(() => adminApi.deleteAssessment(item.id, item.title), "Đã xóa bài đánh giá khỏi danh mục.");
+                          }
+                        }}
+                        variant="danger"
+                      >
+                        Xóa
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="py-10 text-center text-sm text-slate-500">Chưa có bài đánh giá nào.</p>
+        )}
       </Card>
-      <Card className="p-6">
-        <h2 className="text-xl font-bold">Nhập nhanh tài liệu AI</h2>
-        <p className="mt-1 text-sm text-muted">Bạn cũng có thể tải TXT, PDF hoặc DOCX tại mục “Tài liệu AI” trên menu.</p>
-        {documentMessage && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-800">{documentMessage}</p>}
-        <form className="mt-4 grid gap-4" onSubmit={create}>
-          <Input label="Tiêu đề" name="title" required />
-          <Input label="Nguồn" name="sourceUrl" type="url" />
-          <label className="grid gap-2 text-sm font-semibold text-slate-700">Loại nội dung
-            <select className="h-12 rounded-xl border border-line bg-white px-4" defaultValue="SELF_CARE_ARTICLE" name="documentType">
-              <option value="SELF_CARE_ARTICLE">Bài viết tự chăm sóc</option>
-              <option value="KNOWLEDGE">Tài liệu kiến thức cho AI</option>
-            </select>
-          </label>
-          <Textarea label="Nội dung" name="content" required rows={6} />
-          <Button className="w-fit" loading={creating}>Thêm và lập chỉ mục</Button>
-        </form>
-        <div className="mt-6 divide-y">
-          {docs.data?.map((doc) => (
-            <div className="flex items-center justify-between gap-4 py-4" key={doc.id}>
-              <div>
-                <b>{doc.title}</b>
-                <p className="text-sm text-muted">{doc.documentType} · {doc.processingStatus ?? "READY"} · {doc.active ? "Đang dùng" : "Tắt"}</p>
-                {doc.processingError && <p className="mt-1 text-sm text-rose-600">{doc.processingError}</p>}
-              </div>
-              <div className="flex gap-2">
-                <Button onClick={() => { void runAction(() => adminApi.reindexDocument(doc.id), () => docs.refetch(), "Đã lập chỉ mục lại tài liệu."); }} variant="outline">Lập chỉ mục lại</Button>
-                <Button onClick={() => {
-                  if (window.confirm(`Xóa tài liệu “${doc.title}”?`)) {
-                    void runAction(() => adminApi.deleteDocument(doc.id), () => docs.refetch(), "Đã xóa tài liệu.");
-                  }
-                }} variant="outline">Xóa</Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <AdminActivitySection targetType="ASSESSMENT" description="Lịch sử xuất bản, lưu trữ và xóa bài đánh giá." />
     </div>
   );
 }

@@ -23,7 +23,7 @@ public record SelfCarePlanResponse(
 ) {
     public record ActivityResponse(
             UUID id, String activityCode, String title, String shortDescription, String instructions,
-            String evidenceSourceTitle, String evidenceSourceUrl, String evidenceSection, String evidenceNote, int targetPerWeek,
+            String evidenceSourceTitle, String evidenceSourceUrl, String evidenceSection, String evidenceNote, int estimatedMinutes, int targetPerWeek,
             int completedThisWeek, boolean completedToday
     ) {}
 }

@@ -4,7 +4,8 @@ import { Activity, AlertTriangle, BedDouble, ExternalLink, Footprints, HeartPuls
 import { Button, Card, Loading, PageHeader, cn } from "@/shared";
 import { healthApi } from "../api/health.api";
 import { HealthTrendChart } from "../components/HealthTrendChart";
-import type { HealthMetricRecord, HealthMetricType, HealthTrendPoint } from "../types/health.types";
+import type { HealthMetricRecord, HealthMetricType } from "../types/health.types";
+import { healthDateRange, healthDisplayValue, healthMetricValue } from "../lib/healthMetrics";
 
 const metricDefinitions = [
   { type: "STEP_COUNT", label: "Bước chân", shortLabel: "Bước", icon: Footprints, unit: "bước" },
@@ -13,16 +14,6 @@ const metricDefinitions = [
   { type: "SLEEP_SESSION", label: "Thời gian ngủ", shortLabel: "Giấc ngủ", icon: BedDouble, unit: "giờ" },
   { type: "EXERCISE_SESSION", label: "Thời gian vận động", shortLabel: "Vận động", icon: Activity, unit: "phút" },
 ] as const;
-
-function metricValue(type: HealthMetricType, points: HealthTrendPoint[]) {
-  if (points.length === 0) return null;
-  if (type === "HEART_RATE" || type === "SPO2") {
-    const count = points.reduce((sum, point) => sum + point.count, 0);
-    return count === 0 ? null : points.reduce((sum, point) => sum + point.value * point.count, 0) / count;
-  }
-  const total = points.reduce((sum, point) => sum + point.value, 0);
-  return type === "EXERCISE_SESSION" ? total * 60 : total;
-}
 
 function formatMetricValue(type: HealthMetricType, value: number) {
   if (type === "STEP_COUNT") return Math.round(value).toLocaleString("vi-VN");
@@ -45,13 +36,10 @@ function sourceLabel(record: HealthMetricRecord) {
 
 export function HealthDataPage() {
   const [days, setDays] = useState<7 | 30>(7);
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [selectedMetric, setSelectedMetric] = useState<HealthMetricType>("STEP_COUNT");
   const queryClient = useQueryClient();
-  const range = useMemo(() => {
-    const to = new Date();
-    const from = new Date(to.getTime() - days * 86_400_000);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }, [days]);
+  const range = useMemo(() => healthDateRange(days), [days]);
 
   const trendQueries = useQueries({
     queries: metricDefinitions.map((metric) => ({
@@ -78,6 +66,8 @@ export function HealthDataPage() {
       await queryClient.invalidateQueries({ queryKey: ["health-source-summary"] });
       await queryClient.invalidateQueries({ queryKey: ["health-trends"] });
       await queryClient.invalidateQueries({ queryKey: ["health-history"] });
+      await queryClient.invalidateQueries({ queryKey: ["weekly-progress"] });
+      await queryClient.invalidateQueries({ queryKey: ["stress-predictions"] });
     },
   });
   const selectedIndex = metricDefinitions.findIndex((metric) => metric.type === selectedMetric);
@@ -86,10 +76,12 @@ export function HealthDataPage() {
   const selectedPoints = selectedTrend.data ?? [];
   const recentRecords = history.data?.items ?? [];
   const refreshing = trendQueries.some((query) => query.isFetching) || history.isFetching;
+  const focusWarning = activeWarnings[0];
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["health-trends"] });
     void queryClient.invalidateQueries({ queryKey: ["health-history"] });
+    void queryClient.invalidateQueries({ queryKey: ["weekly-progress"] });
   };
 
   return (
@@ -121,7 +113,14 @@ export function HealthDataPage() {
         <p>Trang web chỉ hiển thị dữ liệu đã đồng bộ. Cấp quyền, chỉnh quyền và “Đồng bộ ngay” được thực hiện trong ứng dụng MindCare trên Android.</p>
       </div>
 
-      {!!activeWarnings.length && <section className="space-y-3" aria-label="Cảnh báo theo benchmark">
+      {!focusWarning && <Card className="border-brand-100 bg-brand-50/50 p-5 sm:p-6" aria-live="polite">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 size-5 shrink-0 text-brand-700" />
+          <div className="min-w-0"><p className="text-sm font-bold text-slate-900">Hôm nay nên chú ý gì?</p><p className="mt-1 text-sm leading-6 text-slate-700">Chưa có tín hiệu benchmark cần ưu tiên. Hãy xem xu hướng theo tuần thay vì đánh giá từ một chỉ số đơn lẻ.</p></div>
+        </div>
+      </Card>}
+
+      {!!activeWarnings.length && <section className="space-y-3" id="health-warnings" aria-label="Cảnh báo theo benchmark">
         {activeWarnings.map((warning) => <Card className="border-amber-200 bg-amber-50 p-5" key={warning.policyKey}>
           <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" /><div><h2 className="font-bold text-amber-950">Cần lưu ý: {warning.metricType}</h2><p className="mt-1 text-sm leading-6 text-amber-900">{warning.message}</p><a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-800 underline" href={warning.sourceUrl} rel="noreferrer" target="_blank">{warning.sourceTitle} · policy {warning.policyVersion}<ExternalLink className="size-3" /></a></div></div>
         </Card>)}
@@ -130,7 +129,7 @@ export function HealthDataPage() {
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Tổng quan sức khỏe">
         {metricDefinitions.map((metric, index) => {
           const query = trendQueries[index];
-          const value = query.data ? metricValue(metric.type, query.data) : null;
+          const value = query.data ? healthMetricValue(metric.type, query.data) : null;
           const Icon = metric.icon;
           return (
             <Card className="p-5" key={metric.type}>
@@ -157,6 +156,7 @@ export function HealthDataPage() {
         <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Loại chỉ số">
           {metricDefinitions.map((metric) => (
             <button
+              aria-controls="health-trend-panel"
               aria-selected={selectedMetric === metric.type}
               className={cn("focus-ring shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition", selectedMetric === metric.type ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800")}
               key={metric.type}
@@ -171,7 +171,7 @@ export function HealthDataPage() {
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(22rem,0.65fr)]">
-        <Card className="min-w-0 p-5 sm:p-6">
+        <Card className="min-w-0 p-5 sm:p-6" id="health-trend-panel" role="tabpanel">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-800">Xu hướng {selectedDefinition.shortLabel.toLowerCase()}</h2>
@@ -187,7 +187,7 @@ export function HealthDataPage() {
             ) : selectedPoints.length === 0 ? (
               <div className="grid min-h-64 place-items-center rounded-xl bg-slate-50 p-6 text-center"><div><p className="font-semibold text-slate-700">Chưa có dữ liệu</p><p className="mt-2 text-sm text-slate-500">Mở ứng dụng Android và đồng bộ Health Connect.</p></div></div>
             ) : (
-              <HealthTrendChart points={selectedPoints} valueFormatter={(value) => `${formatMetricValue(selectedMetric, selectedMetric === "EXERCISE_SESSION" ? value * 60 : value)} ${selectedDefinition.unit}`} />
+              <HealthTrendChart points={selectedPoints} valueFormatter={(value) => `${formatMetricValue(selectedMetric, healthDisplayValue(selectedMetric, value, selectedPoints[0].unit))} ${selectedDefinition.unit}`} />
             )}
           </div>
         </Card>
@@ -224,10 +224,9 @@ export function HealthDataPage() {
             <p className="mt-2 text-sm leading-6 text-slate-600">{sourceSummary.isLoading ? "Đang kiểm tra dữ liệu đã lưu…" : `MindCare đang lưu ${sourceSummary.data?.recordCount ?? 0} bản ghi. Xóa tại đây sẽ dừng nhận dữ liệu mới cho tới khi bạn kết nối lại trong ứng dụng Android.`}</p>
             {sourceSummary.data?.oldestRecordAt && <p className="mt-1 text-xs text-muted">Khoảng dữ liệu: {new Date(sourceSummary.data.oldestRecordAt).toLocaleDateString("vi-VN")} – {new Date(sourceSummary.data.newestRecordAt!).toLocaleDateString("vi-VN")}</p>}
           </div>
-          <Button disabled={!sourceSummary.data?.recordCount} leftIcon={<Trash2 className="size-4" />} loading={deleteSourceData.isPending} onClick={() => {
-            if (window.confirm("Xóa vĩnh viễn toàn bộ dữ liệu Health Connect đã lưu trên MindCare? Hành động này không thể hoàn tác.")) deleteSourceData.mutate();
-          }} variant="outline">Xóa dữ liệu đã đồng bộ</Button>
+          <Button disabled={!sourceSummary.data?.recordCount} leftIcon={<Trash2 className="size-4" />} loading={deleteSourceData.isPending} onClick={() => setConfirmingDeletion(true)} variant="outline">Xóa dữ liệu đã đồng bộ</Button>
         </div>
+        {confirmingDeletion && <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4" role="alert"><p className="text-sm leading-6 text-rose-900">Bạn sắp xóa vĩnh viễn toàn bộ dữ liệu Health Connect mà MindCare đã lưu. Việc này cũng dừng đồng bộ phía máy chủ cho đến khi bạn kết nối lại trong ứng dụng Android.</p><div className="mt-4 flex flex-wrap gap-3"><Button loading={deleteSourceData.isPending} onClick={() => { deleteSourceData.mutate(); setConfirmingDeletion(false); }} variant="outline">Xác nhận xóa dữ liệu</Button><Button disabled={deleteSourceData.isPending} onClick={() => setConfirmingDeletion(false)} variant="ghost">Hủy</Button></div></div>}
         {deleteSourceData.isSuccess && <p className="mt-4 text-sm font-semibold text-emerald-700">Đã xóa dữ liệu Health Connect trên MindCare và tắt đồng bộ phía máy chủ.</p>}
         {deleteSourceData.isError && <p className="mt-4 text-sm font-semibold text-rose-700">Không thể xóa dữ liệu lúc này. Vui lòng thử lại.</p>}
       </Card>

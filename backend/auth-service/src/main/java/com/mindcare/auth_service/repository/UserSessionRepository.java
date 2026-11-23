@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 public interface UserSessionRepository extends JpaRepository<UserSession, UUID> {
     @org.springframework.transaction.annotation.Transactional
@@ -14,5 +15,6 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
             @org.springframework.data.repository.query.Param("now") OffsetDateTime now,
             @org.springframework.data.repository.query.Param("cutoff") OffsetDateTime cutoff);
     List<UserSession> findByUserIdOrderByCreatedAtDesc(UUID userId);
+    Optional<UserSession> findByRefreshTokenHashAndRevokedAtIsNull(String refreshTokenHash);
     long deleteByExpiresAtBeforeOrRevokedAtBefore(OffsetDateTime expiredBefore, OffsetDateTime revokedBefore);
 }

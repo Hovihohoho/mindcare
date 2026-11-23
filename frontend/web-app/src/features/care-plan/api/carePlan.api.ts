@@ -11,6 +11,7 @@ export interface CareActivity {
   evidenceSourceUrl: string | null;
   evidenceSection: string | null;
   evidenceNote: string | null;
+  estimatedMinutes: number;
   targetPerWeek: number;
   completedThisWeek: number;
   completedToday: boolean;
@@ -34,6 +35,7 @@ export interface CareActivityInput { activityCode: string; title: string; target
 export interface CarePlanTemplateActivity extends CareActivityInput {
   shortDescription: string;
   instructions: string;
+  estimatedMinutes: number;
   evidenceSourceTitle: string;
   evidenceSourceUrl: string;
   evidenceSection: string;
@@ -60,6 +62,7 @@ export interface CarePlanRecommendation {
   benchmarkPolicyKey: string;
   benchmarkPolicyVersion: string;
   benchmarkSourceUrl: string;
+  reasons: string[];
 }
 
 export const carePlanApi = {

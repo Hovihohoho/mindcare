@@ -2,7 +2,7 @@
  * genre: modern-minimal · macrostructure: Native Content Flow · design-system: design.md · designed-as-app
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -19,6 +19,7 @@ import type { HealthTrendPoint } from './health.types';
 import { useHealthConnect } from './use-health-connect';
 import { useAuth } from '@/features/auth/auth-context';
 import { reminderService, type Reminder } from '@/features/reminders/reminder.service';
+import { goBackOr } from '@/navigation/back-navigation';
 
 const statusCopy = {
   connected: { label: 'Đã kết nối', icon: 'checkmark-circle' as const, tone: 'success' as const },
@@ -74,6 +75,7 @@ function formatEvaluationDate(value: string) {
 }
 
 export default function HealthConnectScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const health = useHealthConnect();
   const { session } = useAuth();
   const [stressReminders, setStressReminders] = useState<Reminder[]>([]);
@@ -161,7 +163,7 @@ export default function HealthConnectScreen() {
 
   return (
     <AppScreen>
-      <ScreenHeader title="Sức khỏe" onBack={() => router.back()} />
+      <ScreenHeader title="Sức khỏe" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} />
       {health.loading ? <SkeletonList rows={4} /> : (
         <ScrollView
           contentContainerStyle={styles.content}

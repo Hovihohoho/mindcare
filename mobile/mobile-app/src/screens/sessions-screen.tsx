@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '@/components/buttons';
@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import type { LoginSession } from '@/features/auth/auth.types';
 import { useAuthenticatedList } from '@/hooks/use-authenticated-list';
 import { currentSessionId, authService } from '@/services/auth/auth.service';
+import { goBackOr } from '@/navigation/back-navigation';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
 
 function dateTime(value: string) {
@@ -18,6 +19,7 @@ function dateTime(value: string) {
 }
 
 export default function SessionsScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session, status } = useAuth();
   const token = session?.accessToken;
   const { data, loading, refreshing, error, reload } = useAuthenticatedList<LoginSession>(authService.sessions);
@@ -27,7 +29,7 @@ export default function SessionsScreen() {
   const currentId = useMemo(() => token ? currentSessionId(token) : null, [token]);
 
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
-  if (status === 'loading' || !session || loading) return <AppScreen><ScreenHeader title="Phiên đăng nhập" onBack={() => router.back()} /><SkeletonList rows={3} /></AppScreen>;
+  if (status === 'loading' || !session || loading) return <AppScreen><ScreenHeader title="Phiên đăng nhập" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} /><SkeletonList rows={3} /></AppScreen>;
 
   const revoke = async (item: LoginSession) => {
     if (!token || item.id === currentId || item.revoked || revokedLocally.has(item.id)) return;
@@ -74,7 +76,7 @@ export default function SessionsScreen() {
   };
 
   return <AppScreen>
-    <ScreenHeader title="Phiên đăng nhập" onBack={() => router.back()} />
+    <ScreenHeader title="Phiên đăng nhập" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} />
     <View style={styles.body}>
       <Text style={styles.intro}>Xem các phiên đã đăng nhập và thu hồi phiên trên thiết bị khác.</Text>
       {currentId === null ? <Text style={styles.note}>Không xác định được phiên hiện tại từ token; thao tác thu hồi được tạm ẩn để tránh đăng xuất nhầm.</Text> : null}

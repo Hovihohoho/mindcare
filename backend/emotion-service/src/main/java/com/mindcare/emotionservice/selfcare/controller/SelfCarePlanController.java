@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping(path = "/api/v1/self-care-plan", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
+@Deprecated(since = "2026.11", forRemoval = false)
 public class SelfCarePlanController {
     private final SelfCarePlanService service;
     private final Clock clock;

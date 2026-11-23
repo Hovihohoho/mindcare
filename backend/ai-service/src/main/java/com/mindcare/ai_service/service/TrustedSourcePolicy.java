@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class TrustedSourcePolicy {
     private static final List<String> TIER_A = List.of(
-            "who.int", "nih.gov", "cdc.gov", "moh.gov.vn", "nhs.uk", "developer.android.com");
+            "who.int", "nih.gov", "medlineplus.gov", "cdc.gov", "moh.gov.vn", "nhs.uk", "developer.android.com");
     private static final List<String> TIER_B = List.of(
             "doi.org", "pubmed.ncbi.nlm.nih.gov", "ncbi.nlm.nih.gov", "jamanetwork.com");
 
@@ -33,6 +33,7 @@ public class TrustedSourcePolicy {
     private String publisher(String host) {
         if (host.endsWith("who.int")) return "Tổ chức Y tế Thế giới (WHO)";
         if (host.endsWith("nih.gov")) return "Viện Y tế Quốc gia Hoa Kỳ (NIH)";
+        if (host.endsWith("medlineplus.gov")) return "MedlinePlus - Thư viện Y khoa Quốc gia Hoa Kỳ";
         if (host.endsWith("cdc.gov")) return "Trung tâm Kiểm soát và Phòng ngừa Dịch bệnh Hoa Kỳ (CDC)";
         if (host.endsWith("moh.gov.vn")) return "Bộ Y tế Việt Nam";
         if (host.endsWith("nhs.uk")) return "Dịch vụ Y tế Quốc gia Anh (NHS)";

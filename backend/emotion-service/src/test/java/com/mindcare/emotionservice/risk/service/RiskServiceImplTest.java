@@ -57,7 +57,7 @@ class RiskServiceImplTest {
     }
 
     @Test
-    void analyzeRiskCreatesHighAlertForIndependentSelfHarmSignal() {
+    void analyzeRiskCreatesHighAlertForRequestedSelfHarmResult() {
         UUID userId = UUID.randomUUID();
         AssessmentResultResponse result = new AssessmentResultResponse(
                 UUID.randomUUID(), AssessmentCode.PHQ_9, 1, 1, "MINIMAL", null, "MINIMAL",
@@ -66,8 +66,9 @@ class RiskServiceImplTest {
                         "SELF_HARM_ITEM", "PHQ9_ITEM_9", 1, "risk-phq9-item9-v1")),
                 "notice", List.of(), null
         );
-        when(assessmentService.getAssessmentHistory(eq(userId), any(), any(), eq(null), anyInt()))
-                .thenReturn(new CursorPageResponse<>(List.of(result), null, false));
+        when(assessmentService.getAssessmentResult(userId, result.resultId())).thenReturn(result);
+        when(repository.findFirstByUserIdAndSourceResultIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId, result.resultId()))
+                .thenReturn(java.util.Optional.empty());
         when(repository.existsByUserIdAndDeduplicationKeyAndDeletedAtIsNullAndCreatedAtGreaterThanEqual(
                 eq(userId), anyString(), any()
         )).thenReturn(false);
@@ -77,7 +78,21 @@ class RiskServiceImplTest {
                 result.resultId(), false, null
         ));
 
-        assertTrue(service.analyzeRisk(userId).isPresent());
+        assertTrue(service.analyzeRisk(userId, result.resultId()).isPresent());
         verify(repository).saveAndFlush(any(PsychologicalAlertLogEntity.class));
+    }
+
+    @Test
+    void analyzeRiskReturnsAlertAlreadyAttachedToRequestedResult() {
+        UUID userId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        PsychologicalAlertLogEntity alert = org.mockito.Mockito.mock(PsychologicalAlertLogEntity.class);
+        when(repository.findFirstByUserIdAndSourceResultIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId, resultId))
+                .thenReturn(java.util.Optional.of(alert));
+        when(mapper.toResponse(alert)).thenReturn(new RiskAlertResponse(null, "HIGH", "safe", "risk-signal-v2",
+                "PHQ9_SELF_HARM_ITEM", resultId, false, null));
+
+        assertTrue(service.analyzeRisk(userId, resultId).isPresent());
+        org.mockito.Mockito.verifyNoInteractions(assessmentService);
     }
 }

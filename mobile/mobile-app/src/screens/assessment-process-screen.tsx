@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,10 +11,10 @@ import { ApiClientError } from '@/services/api/api.client';
 import { assessmentService, type AssessmentDetail, type AssessmentResult } from '@/services/assessment/assessment.service';
 import { colors, fonts, radius, shadows, spacing, type } from '@/theme/tokens';
 import { createRetrySubmission } from '@/services/api/retry-submission';
+import { goBackOr } from '@/navigation/back-navigation';
 
 export default function AssessmentProcessScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams<{ code: string }>();
+  const params = useLocalSearchParams<{ code: string; returnTo?: string }>();
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
   const { session, status, logout } = useAuth();
   const [assessment, setAssessment] = useState<AssessmentDetail>();
@@ -65,7 +65,7 @@ export default function AssessmentProcessScreen() {
     return <AppScreen><DataFeedback actionLabel="Thử lại" description={error || 'Bài đánh giá không tồn tại.'} kind="error" onAction={() => void load()} title="Không thể mở bài đánh giá" /></AppScreen>;
   }
 
-  if (result) return <AssessmentResultView result={result} onBack={() => router.back()} />;
+  if (result) return <AssessmentResultView result={result} onBack={() => goBackOr(params.returnTo, '/(tabs)/assessments')} />;
 
   if (!question) return null;
   const selected = answers[question.id];
@@ -78,7 +78,7 @@ export default function AssessmentProcessScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={(
           <View>
-            <BackButton onPress={() => index > 0 ? setIndex((value) => value - 1) : router.back()} />
+            <BackButton onPress={() => index > 0 ? setIndex((value) => value - 1) : goBackOr(params.returnTo, '/(tabs)/assessments')} />
             <Text style={styles.code}>{assessment.code}</Text>
             <Text style={styles.progress}>Câu {index + 1} / {assessment.questions.length}</Text>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${((index + 1) / assessment.questions.length) * 100}%` }]} /></View>

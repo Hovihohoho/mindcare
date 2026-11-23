@@ -34,6 +34,7 @@ public class AccountErasureService {
         jdbc.update("INSERT INTO ai_schema.erased_accounts(account_key) VALUES (?) ON CONFLICT DO NOTHING", key(userId));
         conversations.deleteAll(userId);
         jdbc.update("DELETE FROM ai_schema.ai_chat_rate_limits WHERE user_id=?", userId);
+        jdbc.update("DELETE FROM ai_schema.ai_chat_consents WHERE user_id=?", userId);
     }
 
     private String key(UUID userId) {

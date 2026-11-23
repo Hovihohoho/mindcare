@@ -1,4 +1,4 @@
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { AppScreen } from '@/components/app-screen';
 import { DataFeedback, SkeletonList } from '@/components/data-states';
@@ -7,14 +7,14 @@ import { emotionOptionMap } from '@/features/emotion/emotion.constants';
 import { useAuthenticatedDetail } from '@/hooks/use-authenticated-detail';
 import { emotionService } from '@/services/emotion/emotion.service';
 import { colors, fonts, spacing, type } from '@/theme/tokens';
+import { goBackOr } from '@/navigation/back-navigation';
 
 export default function JournalDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
   const { data, error, loading, status, reload } = useAuthenticatedDetail(id, emotionService.detail);
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
   return <AppScreen>
-    <ScreenHeader title="Chi tiết nhật ký" onBack={() => router.back()} />
+    <ScreenHeader title="Chi tiết nhật ký" onBack={() => goBackOr(returnTo, '/(tabs)/journal-history')} />
     {loading ? <SkeletonList rows={2} /> : !data ? <DataFeedback kind="error" title="Không thể mở nhật ký" description={error} actionLabel="Thử lại" onAction={() => void reload()} /> :
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{emotionOptionMap[data.emotionType].label}</Text>

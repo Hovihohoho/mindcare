@@ -85,21 +85,85 @@ Chuyên gia phù hợp có thể là bác sĩ, bác sĩ tâm thần, nhà tâm l
 
 Nếu lần gặp đầu chưa phù hợp, có thể trao đổi thẳng hoặc tìm chuyên gia khác; điều này không có nghĩa việc tìm hỗ trợ thất bại. Tự chăm sóc và hỗ trợ từ người thân có giá trị nhưng không thay thế chăm sóc chuyên môn khi mức độ nghiêm trọng cao. Nguy hiểm tức thời, tự hại, bạo lực, mất ý thức hoặc triệu chứng y khoa cấp phải được chuyển đến dịch vụ khẩn cấp tại địa phương.$content$,
      'https://www.who.int/news-room/fact-sheets/detail/mental-health-strengthening-our-response', 'CARE_NAVIGATION', TRUE,
-     'text/plain', 'PROCESSING', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+     'text/plain', 'PROCESSING', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+    (md5('ai-health-sleep-foundations-nih-2022')::UUID, 'Giấc ngủ: thời lượng, chất lượng và khi cần tìm hỗ trợ',
+     $content$Tài liệu này dùng cho người trưởng thành. NHLBI cho biết đa số người từ 18 tuổi trở lên cần khoảng 7–9 giờ ngủ mỗi ngày; nhu cầu cá nhân có thể khác nhau. Thời lượng chỉ là một phần: giấc ngủ bị gián đoạn hoặc không phục hồi cũng có thể ảnh hưởng khả năng tập trung, tâm trạng và hoạt động ban ngày.
+
+Khi xem dữ liệu giấc ngủ, hãy ưu tiên xu hướng nhiều ngày thay vì kết luận từ một đêm. Có thể khuyến khích các bước ít rủi ro: duy trì giờ thức dậy tương đối đều, dành thời gian yên tĩnh trước khi ngủ, giữ không gian ngủ thoải mái và tránh các yếu tố khiến người dùng tỉnh táo nếu chúng ảnh hưởng đến họ.
+
+Không chẩn đoán rối loạn giấc ngủ hoặc kê thuốc. Khuyến khích trao đổi với bác sĩ khi khó ngủ kéo dài, ngáy kèm ngưng thở hoặc nghẹt thở, buồn ngủ ban ngày gây nguy hiểm, hoặc khi thay đổi giấc ngủ ảnh hưởng rõ đến sinh hoạt. Nếu đang quá buồn ngủ, người dùng nên tránh lái xe hay vận hành máy móc.$content$,
+     'https://www.nhlbi.nih.gov/health/sleep/how-much-sleep?pubDate=20250427', 'HEALTH_METRIC', FALSE,
+     'text/plain', 'PENDING_REVIEW', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+    (md5('ai-health-activity-steps-who-2024')::UUID, 'Vận động thể chất và cách đọc số bước trong bối cảnh',
+     $content$WHO nêu rằng vận động đều đặn mang lại lợi ích cho cả sức khỏe thể chất lẫn tinh thần. Với người lớn, khuyến nghị chung là 150–300 phút hoạt động aerobic cường độ vừa mỗi tuần, hoặc 75–150 phút cường độ mạnh, hoặc kết hợp tương đương. Hoạt động tăng cường cơ bắp nên thực hiện từ hai ngày trở lên mỗi tuần nếu phù hợp.
+
+Số bước là một chỉ dấu để theo dõi thói quen vận động, không phải chẩn đoán sức khỏe và không có một ngưỡng số bước duy nhất phù hợp cho mọi người. Khi AI trả lời về số bước, hãy nhìn xu hướng cá nhân, khả năng vận động, bệnh nền và mục tiêu thực tế; không dùng mục tiêu phổ biến trên mạng như một yêu cầu bắt buộc.
+
+Khuyến khích tăng dần hoạt động theo khả năng, kể cả đi bộ hoặc các hoạt động thường ngày. Người có bệnh mạn tính, triệu chứng mới xuất hiện, đau ngực, chóng mặt, ngất hoặc khó thở nên nhận tư vấn y tế trước khi tăng cường vận động.$content$,
+     'https://www.who.int/news-room/fact-sheets/detail/physical-activity', 'HEALTH_METRIC', FALSE,
+     'text/plain', 'PENDING_REVIEW', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+    (md5('ai-health-resting-heart-rate-nih-2025')::UUID, 'Nhịp tim lúc nghỉ: cách hiểu an toàn',
+     $content$Nhịp tim hoặc mạch cho biết tim đang đập nhanh thế nào. MedlinePlus nêu khoảng mạch lúc nghỉ điển hình của người lớn khỏe mạnh là 60–100 nhịp mỗi phút. Tuy nhiên, nhịp tim có thể thay đổi theo tuổi, mức vận động, tư thế, thuốc đang dùng, tình trạng bệnh và bối cảnh đo; một lần đo không đủ để tự kết luận có bệnh.
+
+Khi hỗ trợ người dùng, cần hỏi hoặc nhắc họ xem số đo có được ghi khi đang nghỉ yên không và theo dõi xu hướng thay vì chỉ một số liệu. Không diễn giải dữ liệu thiết bị đeo như chẩn đoán rối loạn nhịp tim và không khuyên tự thay đổi thuốc.
+
+Khuyến khích liên hệ cơ sở y tế nếu nhịp tim bất thường lặp lại hoặc đi kèm triệu chứng đáng lo. Đau ngực, khó thở nghiêm trọng, ngất hoặc tình trạng khẩn cấp cần được đánh giá cấp cứu tại địa phương.$content$,
+     'https://medlineplus.gov/ency/article/002341.htm', 'HEALTH_METRIC', FALSE,
+     'text/plain', 'PENDING_REVIEW', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+    (md5('ai-health-stress-sleep-activity-who-2026')::UUID, 'Căng thẳng, giấc ngủ và vận động: hỗ trợ tự chăm sóc',
+     $content$WHO mô tả căng thẳng quá mức có thể ảnh hưởng cả sức khỏe thể chất lẫn tinh thần. Giấc ngủ, vận động và kết nối xã hội là các yếu tố tự chăm sóc có thể hỗ trợ sức khỏe, nhưng không thay thế đánh giá hay điều trị chuyên môn.
+
+Các gợi ý phù hợp cho AI là lựa chọn nhỏ, có thể thực hiện được: giữ nhịp ngủ tương đối đều, vận động phù hợp thể trạng như đi bộ, nghỉ ngắn giữa ngày và chia sẻ với người đáng tin cậy. Không hứa rằng một thói quen sẽ chữa khỏi lo âu, trầm cảm hoặc bất kỳ bệnh nào.
+
+Nếu căng thẳng kéo dài, tăng dần, làm giảm rõ khả năng học tập, làm việc hoặc chăm sóc bản thân, hãy khuyến khích người dùng tìm hỗ trợ chuyên môn. Mọi dấu hiệu nguy cơ tự hại phải theo quy trình an toàn khẩn cấp của hệ thống, thay vì chỉ đưa lời khuyên tự chăm sóc.$content$,
+     'https://www.who.int/news-room/questions-and-answers/item/stress', 'SELF_HELP', FALSE,
+     'text/plain', 'PENDING_REVIEW', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO UPDATE
 SET title = EXCLUDED.title,
     content = EXCLUDED.content,
     source_url = EXCLUDED.source_url,
     document_type = EXCLUDED.document_type,
-    is_active = TRUE,
-    processing_status = CASE
-        WHEN ai_schema.knowledge_documents.embedding IS NULL THEN 'PROCESSING'
-        ELSE 'READY'
+    is_active = CASE
+        WHEN ai_schema.knowledge_documents.review_status = 'APPROVED'
+             AND ai_schema.knowledge_documents.content IS NOT DISTINCT FROM EXCLUDED.content
+             AND EXISTS (
+                 SELECT 1 FROM ai_schema.knowledge_chunks chunk
+                 WHERE chunk.document_id = ai_schema.knowledge_documents.id
+             ) THEN TRUE
+        ELSE FALSE
     END,
-    processing_error = NULL,
+    processing_status = CASE
+        WHEN ai_schema.knowledge_documents.review_status = 'REJECTED' THEN 'REJECTED'
+        WHEN ai_schema.knowledge_documents.review_status <> 'APPROVED' THEN 'PENDING_REVIEW'
+        WHEN ai_schema.knowledge_documents.content IS DISTINCT FROM EXCLUDED.content THEN 'FAILED'
+        WHEN EXISTS (
+            SELECT 1 FROM ai_schema.knowledge_chunks chunk
+            WHERE chunk.document_id = ai_schema.knowledge_documents.id
+        ) THEN 'READY'
+        ELSE 'FAILED'
+    END,
+    processing_error = CASE
+        WHEN ai_schema.knowledge_documents.review_status <> 'APPROVED' THEN NULL
+        WHEN ai_schema.knowledge_documents.content IS DISTINCT FROM EXCLUDED.content
+            THEN 'Seeded content changed; reindex this approved document.'
+        WHEN EXISTS (
+            SELECT 1 FROM ai_schema.knowledge_chunks chunk
+            WHERE chunk.document_id = ai_schema.knowledge_documents.id
+        ) THEN NULL
+        ELSE 'This approved document has no indexed chunks; retry indexing.'
+    END,
     indexed_at = CASE
-        WHEN ai_schema.knowledge_documents.embedding IS NULL THEN NULL
-        ELSE ai_schema.knowledge_documents.indexed_at
+        WHEN ai_schema.knowledge_documents.review_status = 'APPROVED'
+             AND ai_schema.knowledge_documents.content IS NOT DISTINCT FROM EXCLUDED.content
+             AND EXISTS (
+                 SELECT 1 FROM ai_schema.knowledge_chunks chunk
+                 WHERE chunk.document_id = ai_schema.knowledge_documents.id
+             ) THEN COALESCE(ai_schema.knowledge_documents.indexed_at, CURRENT_TIMESTAMP)
+        ELSE NULL
     END,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -108,17 +172,23 @@ SET title = EXCLUDED.title,
 -- retrieval so they cannot dilute the context supplied to the model.
 UPDATE ai_schema.knowledge_documents
 SET is_active = FALSE,
+    processing_status = CASE WHEN review_status = 'REJECTED' THEN 'REJECTED' ELSE 'PENDING_REVIEW' END,
+    processing_error = NULL,
+    indexed_at = NULL,
     updated_at = CURRENT_TIMESTAMP
 WHERE id IN (
     md5('demo-ai-phq9')::UUID,
     md5('demo-ai-gad7')::UUID,
     md5('demo-ai-breathing')::UUID
-);
+) AND review_status <> 'APPROVED';
 
 -- Các bản tóm tắt demo chỉ phục vụ nhập liệu ban đầu. Một URL hợp lệ không đồng nghĩa
 -- toàn bộ nội dung đã được nguồn trực tiếp chứng minh, nên không cho RAG sử dụng tự động.
 UPDATE ai_schema.knowledge_documents
 SET is_active = FALSE,
+    processing_status = CASE WHEN review_status = 'REJECTED' THEN 'REJECTED' ELSE 'PENDING_REVIEW' END,
+    processing_error = NULL,
+    indexed_at = NULL,
     updated_at = CURRENT_TIMESTAMP
 WHERE id IN (
     md5('demo-ai-safety-crisis')::UUID,
@@ -128,7 +198,11 @@ WHERE id IN (
     md5('demo-ai-sleep')::UUID,
     md5('demo-ai-grounding')::UUID,
     md5('demo-ai-screening')::UUID,
-    md5('demo-ai-professional-help')::UUID
-);
+    md5('demo-ai-professional-help')::UUID,
+    md5('ai-health-sleep-foundations-nih-2022')::UUID,
+    md5('ai-health-activity-steps-who-2024')::UUID,
+    md5('ai-health-resting-heart-rate-nih-2025')::UUID,
+    md5('ai-health-stress-sleep-activity-who-2026')::UUID
+) AND review_status <> 'APPROVED';
 END IF;
 END $$;

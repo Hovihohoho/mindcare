@@ -49,6 +49,8 @@ public interface AssessmentService {
 
     AdminAssessmentResponse archiveAssessment(UUID assessmentId);
 
+    void deleteArchivedAssessment(UUID assessmentId);
+
     AdminAssessmentResponse getAssessmentForAdmin(UUID assessmentId);
 
     CursorPageResponse<AdminAssessmentResponse> getAssessmentsForAdmin(

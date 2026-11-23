@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { AppScreen } from '@/components/app-screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { DataFeedback, SkeletonList } from '@/components/data-states';
 import { useAuth } from '@/features/auth/auth-context';
 import { useNotifications } from '@/features/notifications/notification-context';
+import { goBackOr } from '@/navigation/back-navigation';
 import { notificationDestination } from '@/features/notifications/notification-navigation';
 import { notificationService, type NotificationItem, type NotificationPage } from '@/services/notifications/notification.service';
 import { colors, fonts, spacing, type } from '@/theme/tokens';
 
 export default function NotificationInboxScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session, status } = useAuth();
   const token = session?.accessToken;
   const { unreadCount, revision, setCount } = useNotifications();
@@ -60,7 +62,8 @@ export default function NotificationInboxScreen() {
       setCount(count);
       if (item && focused.current) {
         const destination = notificationDestination(item.actionUrl);
-        if (destination) router.navigate(destination);
+        if (item.actionUrl === '/health-connect') router.navigate({ pathname: '/health-connect', params: { returnTo: '/notifications' } });
+        else if (destination) router.navigate(destination);
         else Alert.alert(item.title, item.message);
       }
     } catch (cause) {
@@ -70,7 +73,7 @@ export default function NotificationInboxScreen() {
 
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
   return <AppScreen>
-    <ScreenHeader title="Thông báo" onBack={() => router.back()} />
+    <ScreenHeader title="Thông báo" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} />
     {(unreadCount ?? 0) > 0 && <Pressable accessibilityRole="button" disabled={busy || loading} onPress={() => void mark()} style={styles.action}><Text style={styles.link}>{busy ? 'Đang cập nhật…' : 'Đánh dấu tất cả đã đọc'}</Text></Pressable>}
     {error && <DataFeedback kind="error" title="Không thể cập nhật thông báo" description={error} actionLabel="Thử lại" onAction={() => void load()} />}
     {!page && loading ? <SkeletonList /> : page && <FlatList

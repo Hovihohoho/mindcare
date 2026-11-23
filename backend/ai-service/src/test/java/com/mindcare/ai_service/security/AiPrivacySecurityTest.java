@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.mindcare.ai_service.controller.AiPrivacyController;
 import com.mindcare.ai_service.service.AiConversationService;
+import com.mindcare.ai_service.service.AiChatConsentService;
 import jakarta.servlet.Filter;
 import java.util.List;
 import java.util.UUID;
@@ -52,5 +53,6 @@ class AiPrivacySecurityTest {
     @Import({SecurityConfig.class, GatewayAuthenticationFilter.class, AiPrivacyController.class})
     static class Config {
         @Bean AiConversationService conversations() { return mock(AiConversationService.class); }
+        @Bean AiChatConsentService aiChatConsentService() { return mock(AiChatConsentService.class); }
     }
 }

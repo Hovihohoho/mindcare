@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 import { ActionButton } from '@/components/buttons';
@@ -8,6 +8,7 @@ import { ApiError, AuthField, PasswordToggle, SuccessNotice } from '@/features/a
 import { useAuth } from '@/features/auth/auth-context';
 import { AuthServiceError, authService } from '@/services/auth/auth.service';
 import { colors, fonts, spacing, type } from '@/theme/tokens';
+import { goBackOr } from '@/navigation/back-navigation';
 
 function passwordValidation(current: string, next: string, confirm: string) {
   if (!current.trim() || !next || !confirm) return 'Vui lòng nhập đủ mật khẩu hiện tại, mật khẩu mới và xác nhận.';
@@ -20,6 +21,7 @@ function passwordValidation(current: string, next: string, confirm: string) {
 }
 
 export default function ChangePasswordScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session, status, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -31,7 +33,7 @@ export default function ChangePasswordScreen() {
   const [saving, setSaving] = useState(false);
 
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
-  if (status === 'loading' || !session) return <AppScreen><ScreenHeader title="Đổi mật khẩu" onBack={() => router.back()} /></AppScreen>;
+  if (status === 'loading' || !session) return <AppScreen><ScreenHeader title="Đổi mật khẩu" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} /></AppScreen>;
 
   const submit = async () => {
     const invalid = passwordValidation(currentPassword, newPassword, confirmPassword);
@@ -53,7 +55,7 @@ export default function ChangePasswordScreen() {
   };
 
   return <AppScreen>
-    <ScreenHeader title="Đổi mật khẩu" onBack={() => router.back()} />
+    <ScreenHeader title="Đổi mật khẩu" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>Để bảo vệ tài khoản, nhập mật khẩu hiện tại và mật khẩu mới.</Text>
       <AuthField autoComplete="current-password" autoCorrect={false} icon="lock-closed-outline" label="Mật khẩu hiện tại" onChangeText={(value) => { setCurrentPassword(value); setValidationError(''); setServerError(''); }} secureTextEntry={hidden} textContentType="password" trailing={<PasswordToggle hidden={hidden} onPress={() => setHidden((value) => !value)} />} value={currentPassword} />

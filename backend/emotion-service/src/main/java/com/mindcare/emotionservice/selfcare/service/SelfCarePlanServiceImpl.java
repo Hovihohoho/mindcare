@@ -4,6 +4,7 @@ import com.mindcare.emotionservice.selfcare.dto.*;
 import com.mindcare.emotionservice.selfcare.entity.*;
 import com.mindcare.emotionservice.selfcare.repository.*;
 import com.mindcare.emotionservice.healthmetric.service.HealthBenchmarkService;
+import com.mindcare.emotionservice.healthmetric.dto.HealthBenchmarkEvaluation;
 import com.mindcare.emotionservice.shared.exception.InvalidRequestException;
 import com.mindcare.emotionservice.shared.exception.ResourceNotFoundException;
 import com.mindcare.emotionservice.shared.exception.ResourceConflictException;
@@ -73,11 +74,20 @@ public class SelfCarePlanServiceImpl implements SelfCarePlanService {
     @Override
     @Transactional(readOnly = true)
     public List<SelfCarePlanRecommendationResponse> recommendations(UUID userId) {
-        return healthBenchmarkService.evaluate(userId).stream()
+        Map<String, List<HealthBenchmarkEvaluation>> byTemplate = healthBenchmarkService.evaluate(userId).stream()
                 .filter(item -> item.alertTriggered() && item.recommendedPlanTemplateCode() != null)
-                .map(item -> new SelfCarePlanRecommendationResponse(item.recommendedPlanTemplateCode(), item.reasonCode(),
-                        item.message(), item.observedValue(), item.unit(), item.policyKey(), item.policyVersion(), item.sourceUrl()))
-                .toList();
+                .collect(java.util.stream.Collectors.groupingBy(HealthBenchmarkEvaluation::recommendedPlanTemplateCode,
+                        LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        return byTemplate.values().stream().map(items -> {
+            HealthBenchmarkEvaluation primary = items.get(0);
+            List<String> reasons = items.stream()
+                    .map(item -> item.reasonCode() + ": " + item.message())
+                    .distinct()
+                    .toList();
+            return new SelfCarePlanRecommendationResponse(primary.recommendedPlanTemplateCode(), primary.reasonCode(),
+                    primary.message(), primary.observedValue(), primary.unit(), primary.policyKey(),
+                    primary.policyVersion(), primary.sourceUrl(), reasons);
+        }).toList();
     }
 
     @Override
@@ -225,6 +235,7 @@ public class SelfCarePlanServiceImpl implements SelfCarePlanService {
                         content == null ? "Thực hiện hoạt động theo nhịp phù hợp với bạn và dừng lại nếu thấy không thoải mái." : content.instructions(),
                         content == null ? null : content.evidenceSourceTitle(), content == null ? null : content.evidenceSourceUrl(),
                         content == null ? null : content.evidenceSection(), content == null ? null : content.evidenceNote(),
+                        content == null ? 0 : content.estimatedMinutes(),
                         item.getTargetPerWeek(), counts.getOrDefault(item.getId(), 0L).intValue(),
                         completedToday.contains(item.getId()));
         }).toList();

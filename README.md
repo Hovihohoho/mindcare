@@ -9,7 +9,7 @@ MindCare là một nền tảng full-stack hỗ trợ người dùng theo dõi c
 - **Theo dõi wellbeing hằng ngày:** nhật ký cảm xúc, xu hướng cảm xúc, chỉ số sức khỏe và lịch sử đánh giá.
 - **Tự chăm sóc có cấu trúc:** thư viện nội dung đã được duyệt, đánh dấu yêu thích, nhắc nhở và kế hoạch tự chăm sóc.
 - **AI có căn cứ:** chatbot tìm kiếm ngữ nghĩa trên nguồn kiến thức được quản trị, trả lời kèm trích dẫn thay vì dựa hoàn toàn vào mô hình ngôn ngữ.
-- **Dự báo wellness, không phải y tế:** stress score và dự báo sleep/steps/resting heart rate chạy từ mô hình ONNX; hiệu năng và giới hạn được ghi nhận minh bạch trong tài liệu mô hình.
+- **Dự báo căng thẳng, không phải y tế:** stress score chạy từ mô hình ONNX; hiệu năng và giới hạn được ghi nhận minh bạch trong tài liệu mô hình.
 - **An toàn trong tình huống nhạy cảm:** phát hiện tín hiệu khủng hoảng, hướng dẫn tìm hỗ trợ phù hợp và không hứa hẹn can thiệp khẩn cấp.
 
 ## Kiến trúc
@@ -120,7 +120,6 @@ Các integration test backend dùng Testcontainers, vì vậy Docker cần đang
 Các model chỉ được dùng để cung cấp **wellness insights**. Chúng không phải thiết bị y tế, không chẩn đoán bệnh và không được dùng để ra quyết định điều trị.
 
 - Stress model được xây dựng từ PMData; v3 chọn Random Forest sau đánh giá leave-one-participant-out trên 1.680 mẫu/16 người tham gia.
-- Ba mô hình LifeSnaps dự báo chỉ số ngày kế tiếp (ngủ, bước chân, nhịp tim nghỉ), đánh giá trên người tham gia chưa từng thấy.
 - Tài liệu RAG, safety workflow, conversation retention và metric mô hình nằm trong [`backend/ai-service/docs`](backend/ai-service/docs).
 - Pipeline tái huấn luyện, nguồn dữ liệu và báo cáo metric nằm trong [`ai-ml/ml-training`](ai-ml/ml-training/README.md).
 

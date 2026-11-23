@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 export function UserFooter() {
   return (
     <footer className="border-t border-line bg-white">
@@ -7,10 +9,9 @@ export function UserFooter() {
           <p className="mt-3 text-sm text-muted">MindCare. Đồng hành cùng tâm hồn Việt.</p>
         </div>
         <nav className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-medium text-slate-600">
-          <a href="#about">Giới thiệu</a>
-          <a href="#terms">Điều khoản sử dụng</a>
-          <a href="#privacy">Chính sách bảo mật</a>
-          <a href="#contact">Liên hệ</a>
+          <Link to="/profile">Hồ sơ & dữ liệu</Link>
+          <Link to="/health">Dữ liệu sức khỏe</Link>
+          <Link to="/ai-chat">Trợ lý AI</Link>
         </nav>
       </div>
     </footer>

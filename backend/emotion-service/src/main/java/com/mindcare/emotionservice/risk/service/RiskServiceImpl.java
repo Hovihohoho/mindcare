@@ -75,23 +75,17 @@ public class RiskServiceImpl implements RiskService {
                 .toList();
     }
 
-    // Phân tích kết quả đánh giá gần nhất trong 30 ngày.
+    // Phân tích và truy xuất cảnh báo của một kết quả đánh giá cụ thể.
     @Override
     @Transactional
-    public Optional<RiskAlertResponse> analyzeRisk(UUID userId) {
+    public Optional<RiskAlertResponse> analyzeRisk(UUID userId, UUID resultId) {
         ServiceValidator.requireUserId(userId);
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        CursorPageResponse<AssessmentResultResponse> results = assessmentService.getAssessmentHistory(
-                userId,
-                now.minusDays(30),
-                now.plusNanos(1),
-                null,
-                1
-        );
-        if (results.items().isEmpty()) {
-            return Optional.empty();
-        }
-        AssessmentResultResponse result = results.items().get(0);
+        if (resultId == null) throw new InvalidRequestException("INVALID_REQUEST", "resultId must not be null");
+        Optional<RiskAlertResponse> existing = repository
+                .findFirstByUserIdAndSourceResultIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId, resultId)
+                .map(mapper::toResponse);
+        if (existing.isPresent()) return existing;
+        AssessmentResultResponse result = assessmentService.getAssessmentResult(userId, resultId);
         return analyzeAssessmentResult(userId, result);
     }
 
@@ -105,7 +99,8 @@ public class RiskServiceImpl implements RiskService {
         if (decision == null) {
             return Optional.empty();
         }
-        String deduplicationKey = RULE_VERSION + ':' + decision.alertLevel();
+        // A result can be opened repeatedly, but a distinct screening result must retain its own traceable alert.
+        String deduplicationKey = RULE_VERSION + ':' + decision.alertLevel() + ':' + result.resultId();
         if (repository.existsByUserIdAndDeduplicationKeyAndDeletedAtIsNullAndCreatedAtGreaterThanEqual(
                 userId,
                 deduplicationKey,

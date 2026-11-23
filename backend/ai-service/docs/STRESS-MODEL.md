@@ -21,6 +21,16 @@ Nguồn sinh dữ liệu chuẩn phía server là
 `features` của nó có thể được truyền nguyên vẹn vào endpoint dự đoán này khi
 `featureVersion` là `pmdata-features-v2`.
 
+Trên web, trang Tiến triển có nút **Cập nhật dự đoán AI**. Nút này lấy feature
+theo từng ngày còn thiếu trong 28 ngày gần nhất, chạy mô hình rồi lưu kết quả qua
+`POST /api/v1/health-metrics/stress-predictions`. Ngày không có feature sức khỏe
+được bỏ qua; kết quả đã lưu không bị tạo lại. Nếu dịch vụ lỗi giữa chừng, các ngày
+đã lưu vẫn được giữ lại và lần thử sau tiếp tục các ngày còn thiếu.
+
+`infrastructure/run-all.ps1` tự bật mô hình nếu có file ONNX và chưa đặt
+`STRESS_MODEL_ENABLED`. Nếu chạy service riêng, cần bật biến này như ví dụ trên
+và khởi động lại `ai-service`; giao diện web không tự bật được mô hình backend.
+
 1. `hr_mean`
 2. `hr_std`
 3. `hr_count`

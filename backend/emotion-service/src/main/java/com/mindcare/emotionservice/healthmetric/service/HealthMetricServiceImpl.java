@@ -106,6 +106,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         }
 
         List<HealthMetricEntity> changed = new ArrayList<>();
+        List<HealthMetricEntity> unchangedWakeCandidates = new ArrayList<>();
         int accepted = 0;
         int updated = 0;
         int duplicates = 0;
@@ -118,6 +119,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
                 accepted++;
             } else if (isUnchanged(existing.get(), metric)) {
                 duplicates++;
+                if (isWakeCandidate(metric, sourceType)) unchangedWakeCandidates.add(existing.get());
             } else {
                 existing.get().applyUpsert(metric.type(), metric.value(), metric.unit(), metric.recordedAt(), metric.startTime(),
                         metric.endTime(), metric.sourceName(), metric.dataOrigin(), metric.sourceModifiedAt(), metric.details());
@@ -129,25 +131,32 @@ public class HealthMetricServiceImpl implements HealthMetricService {
         HealthMetricBatchResponse response = new HealthMetricBatchResponse(accepted, updated, duplicates,
                 saved.stream().map(HealthMetricEntity::getId).toList());
         syncRequestRepository.save(new HealthMetricSyncRequestEntity(userId, sourceType, key, requestHash, objectMapper.valueToTree(response)));
-        if (accepted + updated > 0) {
+        HealthMetricsSynchronizedEvent.WakeSignal wakeSignal = latestWakeSignal(saved, unchangedWakeCandidates, sourceType);
+        if (accepted + updated > 0 || wakeSignal != null) {
             eventPublisher.publishEvent(new HealthMetricsSynchronizedEvent(
-                    userId, accepted + updated, latestWakeSignal(saved, sourceType)));
+                    userId, accepted + updated, wakeSignal));
         }
         return response;
     }
 
     private HealthMetricsSynchronizedEvent.WakeSignal latestWakeSignal(
             List<HealthMetricEntity> changedMetrics,
+            List<HealthMetricEntity> unchangedMetrics,
             String sourceType
     ) {
         if (!"HEALTH_CONNECT".equals(sourceType)) return null;
-        return changedMetrics.stream()
+        return java.util.stream.Stream.concat(changedMetrics.stream(), unchangedMetrics.stream())
                 .filter(metric -> "SLEEP_SESSION".equals(metric.getMetricType()))
                 .filter(metric -> metric.getStartTime() != null && metric.getEndTime() != null)
                 .max(java.util.Comparator.comparing(HealthMetricEntity::getEndTime))
                 .map(metric -> new HealthMetricsSynchronizedEvent.WakeSignal(
                         metric.getId(), metric.getStartTime(), metric.getEndTime()))
                 .orElse(null);
+    }
+
+    private boolean isWakeCandidate(PreparedMetric metric, String sourceType) {
+        return "HEALTH_CONNECT".equals(sourceType) && "SLEEP_SESSION".equals(metric.type())
+                && metric.startTime() != null && metric.endTime() != null;
     }
 
     @Override

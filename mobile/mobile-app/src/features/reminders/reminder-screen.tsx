@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { useAuth } from '@/features/auth/auth-context';
+import { goBackOr } from '@/navigation/back-navigation';
 import { ensurePushRegistered } from '@/features/notifications/push-registration';
+import { healthConnectService } from '@/features/health/health-connect.service';
+import type { HealthConnectSnapshot } from '@/features/health/health.types';
 import { ApiClientError } from '@/services/api/api.client';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
 import { reminderService, type Reminder } from './reminder.service';
@@ -19,10 +22,13 @@ const labels = {
 
 export function ReminderScreen() {
   const router = useRouter();
+  const pathname = usePathname();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session } = useAuth();
   const [items, setItems] = useState<Reminder[]>([]);
   const [draftTimes, setDraftTimes] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [healthSnapshot, setHealthSnapshot] = useState<HealthConnectSnapshot | null>(null);
 
   const load = useCallback(async () => {
     if (!session?.accessToken) return;
@@ -30,13 +36,14 @@ export function ReminderScreen() {
       const reminders = await reminderService.list(session.accessToken);
       setItems(reminders);
       setDraftTimes(Object.fromEntries(reminders.map((item) => [item.id, item.localTime.slice(0, 5)])));
+      setHealthSnapshot(await healthConnectService.getSnapshot(session.user.id).catch(() => null));
       setError('');
     } catch (caught) {
       setError(pushErrorMessage(caught));
     }
   }, [session?.accessToken]);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   async function save(item: Reminder) {
     if (!session?.accessToken) return;
@@ -63,7 +70,7 @@ export function ReminderScreen() {
 
   return (
     <AppScreen>
-      <ScreenHeader onBack={() => router.back()} title="Nhắc nhở" />
+      <ScreenHeader onBack={() => goBackOr(returnTo, '/(tabs)/settings')} title="Nhắc nhở" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.intro}>Bạn quyết định khi nào MindCare được nhắc. Có thể tắt bất kỳ lúc nào.</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -100,9 +107,13 @@ export function ReminderScreen() {
                   />
                 </View>
                 {item.adaptiveWakeEnabled ? (
-                  <Pressable onPress={() => router.push('/health-connect')}>
-                    <Text style={styles.link}>Kiểm tra quyền Giấc ngủ và Đồng bộ nền</Text>
-                  </Pressable>
+                  <View style={styles.wakeSetup}>
+                    <Text style={styles.hint}>{wakeSyncStatus(healthSnapshot)}</Text>
+                    <Text style={styles.hint}>Đồng hồ cần đồng bộ dữ liệu ngủ vào Google Health Connect trước; MindCare đọc dữ liệu từ đó.</Text>
+                    <Pressable onPress={() => router.push({ pathname: '/health-connect', params: { returnTo: pathname } })}>
+                      <Text style={styles.link}>Kiểm tra quyền Giấc ngủ và Đồng bộ nền</Text>
+                    </Pressable>
+                  </View>
                 ) : null}
               </View>
             ) : null}
@@ -131,6 +142,15 @@ export function ReminderScreen() {
   );
 }
 
+function wakeSyncStatus(snapshot: HealthConnectSnapshot | null) {
+  if (!snapshot) return 'Không kiểm tra được trạng thái Health Connect. Mở trang Health Connect để thử lại.';
+  if (snapshot.availability === 'unsupported-platform') return 'Đồng bộ giờ thức dậy từ đồng hồ hiện cần thiết bị Android có Google Health Connect.';
+  if (snapshot.availability !== 'available' || !snapshot.initialized) return 'Google Health Connect chưa sẵn sàng trên thiết bị này.';
+  if (!snapshot.permissions.sleep) return 'Chưa cấp quyền đọc phiên ngủ trong Health Connect.';
+  if (!snapshot.permissions.background) return 'Đồng bộ nền đang tắt; dữ liệu sẽ được cập nhật khi bạn mở ứng dụng hoặc đồng bộ thủ công.';
+  return 'Đã bật quyền đọc phiên ngủ và đồng bộ nền. Nếu chưa thấy dữ liệu, hãy đồng bộ đồng hồ vào Health Connect rồi chọn “Đồng bộ ngay”.';
+}
+
 function pushErrorMessage(caught: unknown) {
   const code = caught instanceof Error ? caught.message : '';
   if (code === 'PUSH_REQUIRES_DEVELOPMENT_BUILD') return 'Thông báo đẩy cần development build và không hoạt động trong Expo Go.';
@@ -154,6 +174,7 @@ const styles = StyleSheet.create({
   label: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: type.label },
   hint: { color: colors.muted, fontFamily: fonts.regular, fontSize: type.caption, lineHeight: 18, marginTop: spacing.xxs },
   adaptiveSection: { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingTop: spacing.md },
+  wakeSetup: { gap: spacing.xs },
   link: { color: colors.brandDark, fontFamily: fonts.semibold, fontSize: type.caption },
   timeRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   timeInput: { backgroundColor: colors.surface, borderColor: colors.lineStrong, borderRadius: radius.sm, borderWidth: 1, color: colors.ink, fontFamily: fonts.medium, fontSize: type.body, minHeight: 44, paddingHorizontal: spacing.md, width: 104 },

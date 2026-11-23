@@ -23,6 +23,12 @@ public interface PsychologicalAlertLogRepository extends JpaRepository<Psycholog
     // Tìm cảnh báo chưa xóa theo ID.
     Optional<PsychologicalAlertLogEntity> findByIdAndDeletedAtIsNull(UUID id);
 
+    // Tra cứu cảnh báo được tạo từ đúng một kết quả sàng lọc, không suy diễn từ kết quả gần nhất.
+    Optional<PsychologicalAlertLogEntity> findFirstByUserIdAndSourceResultIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+            UUID userId,
+            UUID sourceResultId
+    );
+
     // Kiểm tra cảnh báo cùng khóa đã tồn tại kể từ thời điểm chỉ định.
     boolean existsByUserIdAndDeduplicationKeyAndDeletedAtIsNullAndCreatedAtGreaterThanEqual(
             UUID userId,

@@ -335,10 +335,11 @@ X-User-Role: ROLE_USER
 | POST | `/admin/assessments/{id}:create-next-version` | ADMIN | Clone bản published thành draft version kế tiếp — đã triển khai |
 | POST | `/admin/assessments/{id}:publish` | ADMIN | Validate và publish immutable version — đã triển khai |
 | POST | `/admin/assessments/{id}:archive` | ADMIN | Ngừng cung cấp cho lần làm mới — đã triển khai |
+| DELETE | `/admin/assessments/{id}` | ADMIN | Xóa mềm assessment đã archive, giữ nguyên result lịch sử — đã triển khai |
 | GET | `/admin/assessments` | ADMIN | Tra cứu mọi trạng thái/version — đã triển khai |
 | GET | `/admin/assessments/{id}` | ADMIN | Xem toàn bộ chi tiết một assessment version — đã triển khai |
 
-Published assessment không update in-place. Delete catalog đã có result phải archive, không cascade làm mất lịch sử.
+Published assessment không update in-place. Assessment chỉ được xóa khi đã archive; xóa mềm catalog và giữ nguyên result lịch sử, không cascade xóa dữ liệu.
 
 Admin list request:
 
@@ -450,19 +451,37 @@ X-User-Role: ROLE_ADMIN
 - Chỉ assessment `PUBLISHED` được archive. Draft hoặc bản đã archived trả `409 INVALID_STATE_TRANSITION`.
 - Archive không xóa catalog hoặc result lịch sử; ID không tồn tại/đã soft-delete trả `404 RESOURCE_NOT_FOUND`.
 
+Delete archived assessment:
+
+```http
+DELETE /api/v1/admin/assessments/{assessmentId}
+X-User-Id: <verified-user-uuid>
+X-User-Role: ROLE_ADMIN
+```
+
+- Request không có body. Thành công trả `204 No Content`.
+- Chỉ assessment `ARCHIVED` được xóa. Draft hoặc published trả `409 INVALID_STATE_TRANSITION`; ID không tồn tại/đã soft-delete trả `404 RESOURCE_NOT_FOUND`.
+- Xóa mềm assessment khỏi catalog admin và public; không xóa assessment result hoặc snapshot lịch sử.
+
 ## Risk và truy cập nội bộ
 
 Health benchmark additions:
 
 - `GET /api/v1/health-metrics/benchmark-evaluations`: đánh giá deterministic cho ngủ, bước chân, thời lượng phiên vận động 7 ngày, nhịp tim lúc nghỉ và SpO₂.
 - `POST /api/v1/risk-alerts/analyze-health`: persist cảnh báo health benchmark mới theo cooldown và trả danh sách alert vừa tạo.
+- `POST /api/v1/risk-alerts/analyze?resultId={UUID}`: đánh giá đúng một kết quả sàng lọc đã nộp. `resultId` là bắt buộc; response luôn truy vết bằng `sourceResultId` để client không hiển thị nhầm cảnh báo từ lần làm bài khác.
 - Luồng mặc định không yêu cầu mobile gọi endpoint phân tích: sau khi `POST /api/v1/health-metrics/sync` commit một batch có thay đổi, backend tự chạy cùng policy và phát notification intent cho mỗi alert mới. Endpoint `analyze-health` được giữ để kiểm thử/vận hành thủ công.
 - `POST /api/v1/health-metrics/stress-predictions`: lưu mọi kết quả PMData; backend phân loại điểm 1–2 là `INFORMATIONAL`, điểm 3 là `MONITOR`, điểm 4 là `ELEVATED`, điểm 5 là `HIGH`. Không gửi push ngay khi lưu. Khi reminder `DAILY_CHECK_IN` đến giờ người dùng chọn, hệ thống dùng lời hỏi thăm nếu dự đoán mới nhất dựa trên dữ liệu hôm qua có điểm 4–5. Đây là quy tắc sản phẩm, không phải ngưỡng lâm sàng.
 - `GET /api/v1/health-metrics/stress-predictions/latest`: trả kết quả PMData đã lưu gần nhất của người dùng hiện tại.
 - `GET /api/v1/health-metrics/stress-predictions?days=28`: trả lịch sử PMData của user hiện tại trong 7–90 ngày; nếu một ngày có nhiều phiên bản model thì chỉ trả bản ghi mới nhất để client hiển thị theo ngày và tổng hợp theo tuần.
 - Sau khi ingest một `SLEEP_SESSION` Health Connect mới, Emotion Service có thể gọi nội bộ `POST /api/auth/internal/reminders/wake-detected` với `userId`, `eventId`, `sleepStartedAt`, `wokeAt`. Auth Service tự kiểm tra opt-in, độ mới/thời lượng phiên ngủ, trạng thái check-in và chống gửi trùng; endpoint này không dành cho mobile gọi trực tiếp.
-- `GET /api/v1/self-care-plan/templates` và `GET /api/v1/self-care-plan/recommendations`: catalog cố định và đề xuất plan.
-- `POST /api/v1/self-care-plan/templates/{templateCode}:apply`: áp dụng một template nguyên vẹn.
+- `GET /api/v1/self-care-plans/templates` và `GET /api/v1/self-care-plans/recommendations`: catalog cố định và đề xuất plan. Recommendation được gộp theo `templateCode`; trường `reasons` liệt kê mọi lý do benchmark đã dẫn đến cùng đề xuất.
+- `POST /api/v1/self-care-plans/templates/{templateCode}:apply`: áp dụng một template nguyên vẹn.
+- `GET /api/v1/self-care-plans`, `PATCH /api/v1/self-care-plans/{planId}/status` và các endpoint completion dùng cùng path số nhiều.
+
+### Deprecation self-care plan
+
+`/api/v1/self-care-plan/**` vẫn tương thích ngược trong v1 nhưng đã `@Deprecated`; client mới phải dùng `/api/v1/self-care-plans/**`. Bản major kế tiếp sẽ gỡ route cũ sau khi client, gateway rule và consumer tích hợp đã chuyển xong. Không có thay đổi dữ liệu hay migration bắt buộc cho client.
 
 | Method | Path | Caller | Mục đích |
 |---|---|---|---|

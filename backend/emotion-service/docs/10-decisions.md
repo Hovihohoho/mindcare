@@ -273,3 +273,11 @@ Không chuyển `Provisional` thành `Accepted` nếu chưa có phê duyệt th�
 - Nguồn chính: CDC, *Adult Activity: An Overview* — người lớn nên đạt ít nhất 150 phút hoạt động aerobic cường độ vừa mỗi tuần, hoặc 75 phút cường độ mạnh hay mức kết hợp tương đương.
 - Guardrail: dữ liệu Health Connect hiện tại không đủ để xác nhận cường độ và có thể bỏ sót hoạt động không đeo thiết bị. Vì vậy notification dùng mức `WELLNESS`, mô tả rõ đây là thời lượng đã ghi nhận, không kết luận người dùng không đạt guideline và không mang tính chẩn đoán.
 - Delivery: cooldown 7 ngày, action mở màn hình Health Connect, dùng notification intent có `alertId` làm idempotency key. Không cần migration dữ liệu.
+
+## DEC-025 - Xóa mềm assessment đã archive
+- Trạng thái: **Accepted**
+- Ngày ghi nhận: 2026-11-19
+- Người duyệt: chủ dự án, qua yêu cầu thêm nút xóa cho các assessment archived trong admin.
+- Quyết định: `DELETE /api/v1/admin/assessments/{id}` chỉ dành cho `ROLE_ADMIN` và chỉ chấp nhận assessment `ARCHIVED`; thao tác đặt `deleted_at`, không xóa vật lý.
+- Hệ quả: assessment đã xóa mềm biến khỏi danh sách/catalog admin và public. Assessment results cùng snapshot lịch sử được giữ nguyên để truy vết; không cascade xóa questions, options hoặc results.
+- Trạng thái sai trả `409 INVALID_STATE_TRANSITION`; ID không tồn tại/đã xóa mềm trả `404 RESOURCE_NOT_FOUND`. Không cần migration dữ liệu.

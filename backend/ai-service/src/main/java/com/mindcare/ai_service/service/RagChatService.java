@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RagChatService {
-    private static final Pattern CITATION_PATTERN = Pattern.compile("\\[Nguồn\\s+(\\d+)\\]");
+    private static final Pattern CITATION_PATTERN = Pattern.compile(
+            "(?iu)\\[\\s*ngu[oồ]n\\s+(\\d+)(?:\\s*:\\s*[^\\]\\r\\n]*)?\\s*\\]");
     private static final Pattern CITATION_TOKEN_PATTERN = Pattern.compile("(?iu)\\[\\s*ngu[oồ]n\\b[^\\]\\r\\n]*\\]?");
     private static final String SAFETY_RESPONSE_POLICY = """
 
@@ -79,8 +80,8 @@ public class RagChatService {
         String contextText = contexts.isEmpty()
                 ? "Không có tài liệu phù hợp đã được kiểm chứng."
                 : IntStream.range(0, contexts.size())
-                        .mapToObj(index -> "[Nguồn " + (index + 1) + ": "
-                                + contexts.get(index).title() + "]\n" + contexts.get(index).content())
+                        .mapToObj(index -> "[Nguồn " + (index + 1) + "]\nTài liệu: "
+                                + contexts.get(index).title() + "\n" + contexts.get(index).content())
                         .collect(Collectors.joining("\n\n"));
 
         String system = """
@@ -137,6 +138,17 @@ public class RagChatService {
             citedNumbers = citedNumbers(answer);
         }
         if (!citationsAreValid(answer, citedNumbers, contexts.size())) {
+            if (riskLevel == CrisisRiskDetector.RiskLevel.NONE) {
+                SimilarityResult source = contexts.get(0);
+                String excerpt = firstRelevantSentence(source.content(), request.question());
+                if (!excerpt.isBlank()) {
+                    return new RagChatResponse(
+                            "Theo tài liệu đã được MindCare kiểm duyệt: " + excerpt + " [Nguồn 1]",
+                            List.of(new RagChatResponse.Source(
+                                    1, source.id(), source.title(), source.sourceUrl(), source.similarity())),
+                            safetyDirective(riskLevel));
+                }
+            }
             return new RagChatResponse(
                     fallback(riskLevel, "Mình chưa thể tạo câu trả lời có đủ căn cứ kiểm chứng cho câu hỏi này. Vì an toàn, mình sẽ không đưa ra nhận định khi chưa có nguồn phù hợp."),
                     List.of(), safetyDirective(riskLevel));
@@ -189,7 +201,7 @@ public class RagChatService {
     }
 
     private Set<Integer> citedNumbers(String answer) {
-        Matcher matcher = CITATION_PATTERN.matcher(answer == null ? "" : answer);
+        Matcher matcher = CITATION_PATTERN.matcher(normalizeCitationText(answer));
         Set<Integer> result = new java.util.LinkedHashSet<>();
         while (matcher.find()) {
             try { result.add(Integer.parseInt(matcher.group(1))); }
@@ -267,6 +279,30 @@ public class RagChatService {
         return text.substring(0, end);
     }
 
+    private String firstRelevantSentence(String content, String question) {
+        if (content == null || content.isBlank()) return "";
+        String normalized = content.strip().replaceAll("\\s+", " ");
+        List<String> sentences = java.util.Arrays.stream(normalized.split("(?<=[.!?])\\s+"))
+                .filter(sentence -> !sentence.isBlank()).toList();
+        if (sentences.isEmpty()) return clip(normalized, 500).strip();
+        Set<String> queryTerms = java.util.Arrays.stream(withoutDiacritics(question).split("[^a-z0-9]+"))
+                .filter(term -> term.length() > 1)
+                .collect(Collectors.toSet());
+        String mostRelevant = sentences.get(0);
+        int bestScore = 0;
+        for (String sentence : sentences) {
+            Set<String> sentenceTerms = java.util.Arrays.stream(withoutDiacritics(sentence).split("[^a-z0-9]+"))
+                    .filter(term -> term.length() > 1)
+                    .collect(Collectors.toSet());
+            int score = (int) sentenceTerms.stream().filter(queryTerms::contains).count();
+            if (score > bestScore) {
+                mostRelevant = sentence;
+                bestScore = score;
+            }
+        }
+        return mostRelevant;
+    }
+
     private String fallback(CrisisRiskDetector.RiskLevel risk, String ordinary) {
         return switch (risk) {
             case NONE -> ordinary;
@@ -277,7 +313,7 @@ public class RagChatService {
     }
 
     private boolean citationsAreValid(String answer, Set<Integer> citations, int sourceCount) {
-        Matcher tokens = CITATION_TOKEN_PATTERN.matcher(answer == null ? "" : answer);
+        Matcher tokens = CITATION_TOKEN_PATTERN.matcher(normalizeCitationText(answer));
         boolean foundToken = false;
         while (tokens.find()) {
             foundToken = true;
@@ -285,6 +321,11 @@ public class RagChatService {
         }
         return foundToken && !citations.isEmpty()
                 && citations.stream().allMatch(number -> number >= 1 && number <= sourceCount);
+    }
+
+    private String normalizeCitationText(String answer) {
+        return java.text.Normalizer.normalize(answer == null ? "" : answer,
+                java.text.Normalizer.Form.NFC);
     }
 
     /**

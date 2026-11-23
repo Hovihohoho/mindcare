@@ -1,31 +1,38 @@
-const TOKEN_KEY = "mindcare.accessToken";
 const USER_KEY = "mindcare.user";
+const REFRESH_SESSION_KEY = "mindcare.refresh-session";
+let accessToken: string | null = null;
 
 export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
+  get: () => accessToken,
   set: (token: string) => {
-    localStorage.setItem(TOKEN_KEY, token);
+    accessToken = token;
+    localStorage.setItem(REFRESH_SESSION_KEY, "1");
     window.dispatchEvent(new Event("mindcare:auth-changed"));
   },
   clear: () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    accessToken = null;
+    sessionStorage.removeItem(USER_KEY);
+    localStorage.removeItem(REFRESH_SESSION_KEY);
     window.dispatchEvent(new Event("mindcare:auth-changed"));
   },
 };
 
+export const refreshSessionStorage = {
+  has: () => localStorage.getItem(REFRESH_SESSION_KEY) === "1",
+};
+
 export const userStorage = {
   get: <T>() => {
-    const value = localStorage.getItem(USER_KEY);
+    const value = sessionStorage.getItem(USER_KEY);
     if (!value) return null;
 
     try {
       return JSON.parse(value) as T;
     } catch {
-      localStorage.removeItem(USER_KEY);
+      sessionStorage.removeItem(USER_KEY);
       return null;
     }
   },
-  set: <T>(user: T) => localStorage.setItem(USER_KEY, JSON.stringify(user)),
-  clear: () => localStorage.removeItem(USER_KEY),
+  set: <T>(user: T) => sessionStorage.setItem(USER_KEY, JSON.stringify(user)),
+  clear: () => sessionStorage.removeItem(USER_KEY),
 };

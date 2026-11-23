@@ -1,7 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, ShieldAlert, Sparkles } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Bot, CheckCircle2, ExternalLink, ShieldAlert, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, Loading, PageHeader } from "@/shared";
+import { askMindCare } from "@/features/ai-chat/api/chat.api";
+import { acceptAiChatConsent, getAiChatConsent } from "@/features/ai-chat/api/chat.api";
 import { assessmentApi } from "../api/assessment.api";
 import { resultInterpretation, riskLevelLabel } from "../utils/riskLevel";
 
@@ -15,7 +17,7 @@ export function AssessmentResultPage() {
   });
   const alert = useQuery({
     queryKey: ["risk-alert", resultId],
-    queryFn: assessmentApi.analyzeRisk,
+    queryFn: () => assessmentApi.analyzeRisk(resultId),
     enabled: Boolean(result.data),
     staleTime: Infinity,
   });
@@ -24,6 +26,21 @@ export function AssessmentResultPage() {
     queryFn: () => assessmentApi.detail(result.data!.assessmentCode),
     enabled: Boolean(result.data?.assessmentCode),
   });
+  const aiReview = useMutation({
+    mutationFn: async () => {
+      const assessment = result.data;
+      if (!assessment) throw new Error("Không tìm thấy kết quả đánh giá.");
+      const interpretation = riskLevelLabel[resultInterpretation(assessment)];
+      const recommendations = assessment.recommendations.map((item, index) => `${index + 1}. ${item}`).join("\n");
+      return askMindCare(
+        `Tôi vừa hoàn thành bài sàng lọc ${assessment.assessmentCode} (phiên bản ${assessment.assessmentVersion}). `
+          + `Kết quả đang hiển thị: ${interpretation}. Các gợi ý sẵn có:\n${recommendations}\n\n`
+          + "Hãy đưa ra một nhận định tham khảo ngắn gọn và 2–3 bước tự chăm sóc an toàn, chỉ dựa trên tài liệu đã được MindCare kiểm duyệt. Không chẩn đoán, không kê thuốc, không khẳng định tôi mắc bệnh. Nếu nguồn không đủ, hãy nói rõ điều đó.",
+      );
+    },
+  });
+  const aiConsent = useQuery({ queryKey: ["ai-chat-consent"], queryFn: getAiChatConsent });
+  const acceptConsent = useMutation({ mutationFn: acceptAiChatConsent, onSuccess: () => void aiConsent.refetch() });
 
   if (result.isLoading) return <Loading />;
   if (!result.data) {
@@ -39,9 +56,9 @@ export function AssessmentResultPage() {
       <PageHeader
         eyebrow="Hoàn thành đánh giá"
         title="Kết quả bài đánh giá"
-        description={`Kết quả ${item.assessmentCode}, phiên bản ${item.assessmentVersion}.`}
+        description={`Kết quả ${item.assessmentCode}, phiên bản ${item.assessmentVersion}. Hãy xem đây là một điểm dừng để hiểu mình hơn, không phải kết luận y khoa.`}
       />
-      {alert.data && (
+      {alert.data?.sourceResultId === resultId && (
         <Card className="border-amber-300 bg-amber-50 p-6 text-amber-950" role="alert">
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-1 size-6 shrink-0" />
@@ -66,7 +83,8 @@ export function AssessmentResultPage() {
           <p className="mt-6 text-sm leading-6 text-muted">{item.screeningNotice}</p>
         </Card>
         <Card className="p-6 md:p-8">
-          <h2 className="text-xl font-extrabold">Khuyến nghị</h2>
+          <p className="text-sm font-bold text-brand-700">Bước 2 · Điều kết quả gợi ý</p>
+          <h2 className="mt-1 text-xl font-extrabold">Những việc nhỏ có thể thử</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {item.recommendations.map((text, index) => (
               <div className="rounded-xl bg-slate-50 p-4" key={text}>
@@ -78,7 +96,29 @@ export function AssessmentResultPage() {
           </div>
         </Card>
       </div>
+      {alert.isLoading ? (
+        <Card className="p-5 text-sm text-muted">Đang kiểm tra các tín hiệu cần ưu tiên an toàn…</Card>
+      ) : alert.data?.sourceResultId === resultId ? (
+        <Card className="border-amber-200 bg-amber-50 p-5">
+          <h2 className="font-bold text-amber-950">Ưu tiên thông tin an toàn</h2>
+          <p className="mt-2 text-sm leading-6 text-amber-900">Kết quả này đã có cảnh báo cần được chú ý. Hãy đọc hướng dẫn an toàn ở trên và cân nhắc trao đổi với chuyên gia; phần nhận định AI không được dùng thay thế bước này.</p>
+        </Card>
+      ) : (
+        <Card className="p-6 md:p-8">
+          <div className="flex items-start gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Bot className="size-6" /></span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-brand-700">Bước 3 · Chọn hỗ trợ tiếp theo</p>
+              <h2 className="mt-1 text-xl font-extrabold">Nhận định tham khảo từ AI</h2>
+              <p className="mt-2 leading-7 text-muted">AI sẽ diễn giải kết quả cùng các nguồn kiến thức đã được duyệt, không chẩn đoán hay thay thế chuyên gia.</p>
+            </div>
+          </div>
+           {!aiReview.data && <div className="mt-5">{aiConsent.data?.accepted ? <Button loading={aiReview.isPending} onClick={() => aiReview.mutate()}>Nhận đánh giá từ AI</Button> : <Button loading={acceptConsent.isPending || aiConsent.isLoading} onClick={() => acceptConsent.mutate()}>Đồng ý để tiếp tục với AI</Button>}<p className="mt-3 text-xs leading-5 text-muted">Tóm tắt kết quả sàng lọc và các gợi ý hiện có sẽ được gửi tới nhà cung cấp AI do MindCare cấu hình để tạo nhận định, đồng thời lưu trong lịch sử tối đa 365 ngày. Bạn có thể xóa dữ liệu AI trong trang Hồ sơ.</p>{acceptConsent.isError && <p className="mt-3 text-sm text-rose-700">Chưa thể ghi nhận lựa chọn của bạn. Vui lòng thử lại.</p>}{aiReview.isError && <p className="mt-3 text-sm text-rose-700">Chưa thể tạo nhận định lúc này. Bạn có thể thử lại sau.</p>}</div>}
+          {aiReview.data && <div className="mt-6 rounded-xl bg-slate-50 p-5"><p className="whitespace-pre-line leading-7 text-slate-700">{aiReview.data.answer}</p>{aiReview.data.sources.length > 0 && <div className="mt-5 border-t border-slate-200 pt-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Nguồn tham khảo</p><ol className="mt-2 space-y-2 text-sm">{aiReview.data.sources.map((source) => <li key={source.id ?? source.sourceUrl}><a className="inline-flex items-start gap-1 font-semibold text-brand-700 underline" href={source.sourceUrl} rel="noreferrer" target="_blank">[{source.citationNumber}] {source.title}<ExternalLink className="mt-1 size-3.5 shrink-0" /></a></li>)}</ol></div>}</div>}
+        </Card>
+      )}
       <div className="flex flex-wrap justify-end gap-3">
+        <Link to="/care-plan"><Button leftIcon={<CheckCircle2 className="size-4" />} variant="outline">Xem kế hoạch tự chăm sóc</Button></Link>
         <Link to="/assessments"><Button variant="outline">Về thư viện</Button></Link>
       </div>
     </div>

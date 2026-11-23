@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserRole } from "@/features/auth";
 import { Button, Card, Input, Loading, PageHeader } from "@/shared";
 import { adminApi } from "../api/admin.api";
+import { AdminActivitySection } from "../components/AdminActivitySection";
 
 function errorMessage(error: unknown) {
   return (error as { response?: { data?: { message?: string } } })
@@ -13,6 +14,7 @@ export function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const users = useQuery({
     queryKey: ["admin-users", search, page],
     queryFn: () => adminApi.users(search, page),
@@ -22,6 +24,7 @@ export function AdminUsersPage() {
     onMutate: () => setActionError(null),
     onSuccess: async () => {
       await users.refetch();
+      await queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
       if (page > 0 && users.data?.content.length === 1) setPage((value) => value - 1);
     },
     onError: (error) => setActionError(errorMessage(error)),
@@ -55,7 +58,10 @@ export function AdminUsersPage() {
                   className="rounded-lg border p-2"
                   value={user.role}
                   onChange={(event) => adminApi.setRole(user.id, event.target.value as UserRole)
-                    .then(() => users.refetch()).catch((error) => setActionError(errorMessage(error)))}
+                    .then(async () => {
+                      await users.refetch();
+                      await queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+                    }).catch((error) => setActionError(errorMessage(error)))}
                 >
                   <option value="ROLE_USER">Người sử dụng</option>
                   <option value="ROLE_ADMIN">Quản trị viên</option>
@@ -65,7 +71,10 @@ export function AdminUsersPage() {
               <td>
                 <div className="flex gap-2">
                   <Button onClick={() => adminApi.setActive(user.id, !user.active)
-                    .then(() => users.refetch()).catch((error) => setActionError(errorMessage(error)))} variant="outline">
+                    .then(async () => {
+                      await users.refetch();
+                      await queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+                    }).catch((error) => setActionError(errorMessage(error)))} variant="outline">
                     {user.active ? "Khóa" : "Mở khóa"}
                   </Button>
                   <Button
@@ -86,6 +95,7 @@ export function AdminUsersPage() {
         <Button disabled={page === 0} onClick={() => setPage(page - 1)} variant="outline">Trước</Button>
         <Button disabled={page + 1 >= (users.data?.totalPages ?? 1)} onClick={() => setPage(page + 1)} variant="outline">Sau</Button>
       </div>
+      <AdminActivitySection targetType="USER" description="Lịch sử khóa, mở khóa, phân quyền và xóa tài khoản." />
     </div>
   );
 }

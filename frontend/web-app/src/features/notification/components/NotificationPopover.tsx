@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared";
 import { notificationApi } from "../api/notification.api";
 import type { NotificationPage } from "../types/notification.types";
@@ -84,7 +84,16 @@ export function NotificationPopover() {
               </button>
             ))}
           </div>
-          {(notifications.data?.totalPages ?? 0) > 1 && <footer className="flex items-center justify-between px-4 py-2 text-xs"><button disabled={page === 0} onClick={() => setPage((value) => value - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></button><span>Trang {page + 1}/{notifications.data?.totalPages}</span><button disabled={page + 1 >= (notifications.data?.totalPages ?? 0)} onClick={() => setPage((value) => value + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></button></footer>}
+          {(notifications.data?.totalPages ?? 0) > 1 && <div className="flex items-center justify-between border-t border-line px-4 py-2 text-xs"><button disabled={page === 0} onClick={() => setPage((value) => value - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></button><span>Trang {page + 1}/{notifications.data?.totalPages}</span><button disabled={page + 1 >= (notifications.data?.totalPages ?? 0)} onClick={() => setPage((value) => value + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></button></div>}
+          <footer className="border-t border-line bg-slate-50 px-4 py-2.5 text-center">
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-brand-700 hover:text-brand-800 hover:underline"
+            >
+              Xem tất cả thông báo
+            </Link>
+          </footer>
         </section>
       )}
     </div>

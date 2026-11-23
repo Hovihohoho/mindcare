@@ -5,19 +5,21 @@
 Kế hoạch tự chăm sóc giúp người dùng chọn một mục tiêu nhỏ, thực hiện các hoạt động hằng ngày và theo dõi
 tiến độ trong tuần. Đây là công cụ xây dựng thói quen, không phải chẩn đoán hoặc kế hoạch điều trị.
 
-Mỗi người dùng có tối đa một kế hoạch hiện hành, gồm một mục tiêu và từ một đến năm hoạt động. Thay đổi
-kế hoạch là full replacement. Mỗi hoạt động chỉ có một completion mỗi ngày; người dùng chỉ được cập nhật
-completion trong tuần hiện tại, tính từ thứ Hai.
+Mỗi người dùng có tối đa hai kế hoạch `ACTIVE`; cùng một template không thể được áp dụng hai lần đồng thời.
+API chuẩn là `/api/v1/self-care-plans`. Mỗi hoạt động chỉ có một completion mỗi ngày; người dùng chỉ được
+cập nhật completion trong tuần hiện tại, tính từ thứ Hai.
 
 ## API đã triển khai
 
-- `GET /api/v1/self-care-plan`: lấy kế hoạch và tiến độ tuần.
-- `PUT /api/v1/self-care-plan`: tạo hoặc thay thế kế hoạch.
-- `POST /api/v1/self-care-plan/activities/{id}/completions`: đánh dấu hoàn thành.
-- `DELETE /api/v1/self-care-plan/activities/{id}/completions/{date}`: bỏ đánh dấu.
-- `GET /api/v1/self-care-plan/templates`: lấy bốn form cố định có version và nguồn hướng dẫn thực hiện.
-- `GET /api/v1/self-care-plan/recommendations`: đề xuất form ngủ/vận động từ benchmark 7 ngày; không tự áp dụng.
-- `POST /api/v1/self-care-plan/templates/{templateCode}:apply`: áp dụng nguyên form đã duyệt.
+- `GET /api/v1/self-care-plans`: lấy các kế hoạch và tiến độ tuần.
+- `GET /api/v1/self-care-plans/templates`: lấy các form cố định có version và nguồn hướng dẫn thực hiện.
+- `GET /api/v1/self-care-plans/recommendations`: đề xuất template ngủ/vận động từ benchmark 7 ngày; các lý do cùng template được gộp, không tự áp dụng.
+- `POST /api/v1/self-care-plans/templates/{templateCode}:apply`: áp dụng nguyên form đã duyệt.
+- `PATCH /api/v1/self-care-plans/{planId}/status`: tạm dừng hoặc tiếp tục kế hoạch.
+- `POST /api/v1/self-care-plans/{planId}/activities/{activityId}/completions`: đánh dấu hoàn thành.
+- `DELETE /api/v1/self-care-plans/{planId}/activities/{activityId}/completions/{date}`: bỏ đánh dấu.
+
+`/api/v1/self-care-plan/**` là route tương thích ngược, sẽ bị loại bỏ ở major version kế tiếp; client mới không được tích hợp route này.
 
 Các endpoint chỉ dành cho `ROLE_USER`; chủ sở hữu luôn lấy từ SecurityContext.
 

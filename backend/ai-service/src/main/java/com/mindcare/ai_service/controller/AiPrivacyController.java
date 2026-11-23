@@ -4,6 +4,7 @@ import com.mindcare.ai_service.dto.AiConversationResponse;
 import com.mindcare.ai_service.dto.ApiResponse;
 import com.mindcare.ai_service.security.AuthenticatedUser;
 import com.mindcare.ai_service.service.AiConversationService;
+import com.mindcare.ai_service.service.AiChatConsentService;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AiPrivacyController {
     private final AiConversationService conversationService;
+    private final AiChatConsentService consentService;
+
+    @GetMapping("/chat-consent")
+    public ApiResponse<AiChatConsentService.AiChatConsentStatus> consentStatus(
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.success("Trạng thái đồng ý sử dụng AI", consentService.status(user.userId()));
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/chat-consent")
+    public ApiResponse<AiChatConsentService.AiChatConsentStatus> acceptConsent(
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.success("Đã ghi nhận đồng ý sử dụng AI", consentService.accept(user.userId()));
+    }
 
     @GetMapping("/export")
     public ApiResponse<AiDataExport> export(@AuthenticationPrincipal AuthenticatedUser user) {

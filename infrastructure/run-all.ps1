@@ -55,6 +55,11 @@ Write-Host '[4/6] Starting AI Service...'
 $escapedGeminiKey = $GeminiApiKey.Replace("'", "''")
 Start-MindCareService -Title 'MindCare - AI :8084' -Command @"
 `$env:GEMINI_API_KEY='$escapedGeminiKey';
+`$stressModelPath = Join-Path (Get-Location).Path 'ai-ml/ml-training/models/stress-classifier-v3.onnx';
+if ((Test-Path -LiteralPath `$stressModelPath) -and [string]::IsNullOrWhiteSpace(`$env:STRESS_MODEL_ENABLED)) {
+    `$env:STRESS_MODEL_ENABLED='true';
+    `$env:STRESS_MODEL_PATH=`$stressModelPath;
+}
 & '.\backend\auth-service\mvnw.cmd' -f 'backend\ai-service\pom.xml' spring-boot:run
 "@
 

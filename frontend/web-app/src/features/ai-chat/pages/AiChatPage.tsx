@@ -1,9 +1,10 @@
 import { Bot, Menu, Pencil, Phone, Plus, Send, ShieldAlert, Sparkles, Trash2, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Card } from "@/shared";
 import { AiResponseError, realtimeClient } from "@/shared/realtime/realtimeClient";
 import { isAxiosError } from "axios";
-import { askMindCare, deleteConversation, getConversation, listConversations, renameConversation, type ConversationSummary } from "../api/chat.api";
+import { acceptAiChatConsent, askMindCare, deleteConversation, getAiChatConsent, getConversation, listConversations, renameConversation, type ConversationSummary } from "../api/chat.api";
 import { ChatBubble } from "../components/ChatBubble";
 import type { ChatMessage } from "../types/chat.types";
 
@@ -17,6 +18,8 @@ export function AiChatPage() {
   const [loading, setLoading] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [conversationId, setConversationId] = useState<string>();
+  const consent = useQuery({ queryKey: ["ai-chat-consent"], queryFn: getAiChatConsent });
+  const acceptConsent = useMutation({ mutationFn: acceptAiChatConsent, onSuccess: () => void consent.refetch() });
 
   const refreshConversations = () => void listConversations().then(setConversations).catch(() => undefined);
   useEffect(refreshConversations, []);
@@ -40,7 +43,7 @@ export function AiChatPage() {
   };
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (!input.trim() || loading) return;
+    if (!input.trim() || loading || !consent.data?.accepted) return;
     const question = input.trim();
     const requestId = crypto.randomUUID();
     const history = messages
@@ -82,11 +85,15 @@ export function AiChatPage() {
       </aside>
       <section className="flex min-w-0 flex-col">
         <header className="flex items-center gap-3 border-b border-line px-5 py-4"><button className="lg:hidden" aria-label="Mở trình đơn"><Menu /></button><span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-600"><Bot /></span><div><h1 className="font-extrabold">Trợ lý MindCare</h1><p className="flex items-center gap-1.5 text-xs text-emerald-600"><span className="size-2 rounded-full bg-emerald-500" />Đang trực tuyến</p></div></header>
-        <div className="flex-1 space-y-6 overflow-y-auto bg-[#f8fafc] p-5 md:p-10">{messages.map((message) => <div key={message.id}><ChatBubble message={message} />{message.safety?.showSafetyCheck && <SafetyCard safety={message.safety} />}</div>)}{loading && <p className="flex items-center gap-2 text-sm text-muted"><Sparkles className="size-4 animate-pulse text-brand-600" />Trợ lý MindCare đang tổng hợp thông tin...</p>}</div>
-        <form className="border-t border-line p-4" onSubmit={send}><div className="flex gap-3 rounded-2xl border border-line bg-white p-2 focus-within:border-brand-500"><textarea className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent px-3 py-2 text-sm outline-none" placeholder="Nhập tin nhắn của bạn..." value={input} onChange={(event) => setInput(event.target.value)} /><Button size="icon" aria-label="Gửi"><Send className="size-5" /></Button></div><p className="mt-2 text-center text-[11px] text-muted">Hội thoại được lưu vào tài khoản và có thể xóa trong lịch sử. Nội dung không thay thế chẩn đoán hoặc dịch vụ khẩn cấp.</p></form>
+        <div className="flex-1 space-y-6 overflow-y-auto bg-[#f8fafc] p-5 md:p-10">{!consent.isLoading && !consent.data?.accepted && <AiConsentCard loading={acceptConsent.isPending} error={acceptConsent.isError} onAccept={() => acceptConsent.mutate()} />}{messages.map((message) => <div key={message.id}><ChatBubble message={message} />{message.safety?.showSafetyCheck && <SafetyCard safety={message.safety} />}</div>)}{loading && <p className="flex items-center gap-2 text-sm text-muted"><Sparkles className="size-4 animate-pulse text-brand-600" />Trợ lý MindCare đang tổng hợp thông tin...</p>}</div>
+        <form className="border-t border-line p-4" onSubmit={send}><div className="flex gap-3 rounded-2xl border border-line bg-white p-2 focus-within:border-brand-500"><textarea disabled={!consent.data?.accepted} className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent px-3 py-2 text-sm outline-none disabled:cursor-not-allowed disabled:text-slate-400" placeholder={consent.data?.accepted ? "Nhập tin nhắn của bạn..." : "Cần đồng ý điều khoản AI trước khi trò chuyện"} value={input} onChange={(event) => setInput(event.target.value)} /><Button disabled={!consent.data?.accepted} size="icon" aria-label="Gửi"><Send className="size-5" /></Button></div><p className="mt-2 text-center text-[11px] leading-5 text-muted">AI chỉ dùng nội dung bạn gửi trong cuộc trò chuyện này; khi phản hồi dùng tài liệu, nguồn sẽ được hiển thị bên dưới câu trả lời. Hội thoại được lưu tối đa 365 ngày và có thể xóa trong lịch sử hoặc Hồ sơ.</p></form>
       </section>
     </Card>
   );
+}
+
+function AiConsentCard({ loading, error, onAccept }: { loading: boolean; error: boolean; onAccept: () => void }) {
+  return <Card className="mx-auto max-w-2xl border-brand-200 bg-white p-6"><h2 className="text-lg font-extrabold text-slate-900">Trước khi bắt đầu với trợ lý AI</h2><p className="mt-3 text-sm leading-6 text-slate-600">Tin nhắn và tóm tắt sức khỏe bạn chủ động gửi sẽ được lưu trong tài khoản tối đa 365 ngày, đồng thời gửi tới nhà cung cấp AI do MindCare cấu hình để tạo phản hồi. Bạn có thể xóa từng cuộc trò chuyện hoặc toàn bộ dữ liệu AI trong trang hồ sơ.</p><Button className="mt-5" loading={loading} onClick={onAccept}>Tôi đồng ý sử dụng trợ lý AI</Button>{error && <p className="mt-3 text-sm text-rose-700">Chưa thể ghi nhận lựa chọn của bạn. Vui lòng thử lại.</p>}</Card>;
 }
 
 function safetyFromLevel(level: NonNullable<ChatMessage["safety"]>["level"]): NonNullable<ChatMessage["safety"]> {

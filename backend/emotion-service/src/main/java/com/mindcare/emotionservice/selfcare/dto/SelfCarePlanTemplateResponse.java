@@ -21,6 +21,7 @@ public record SelfCarePlanTemplateResponse(
             String title,
             String shortDescription,
             String instructions,
+            int estimatedMinutes,
             int targetPerWeek,
             String evidenceSourceTitle,
             String evidenceSourceUrl,

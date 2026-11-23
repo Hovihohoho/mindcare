@@ -6,6 +6,10 @@ export const authApi = {
     const { data } = await httpClient.post<ApiResponse<AuthSession>>("/api/auth/login", payload);
     return data.data;
   },
+  async refresh() {
+    const { data } = await httpClient.post<ApiResponse<AuthSession>>("/api/auth/refresh");
+    return data.data;
+  },
   async register(payload: RegisterPayload) {
     // Real SMTP can take longer than the default API timeout while Gmail
     // accepts the message. Keep this request alive long enough to receive the

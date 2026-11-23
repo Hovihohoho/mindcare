@@ -134,7 +134,17 @@ public class SelfCarePlanTemplateRegistry {
                                                                                      String section, String note) {
         String instructions = activityInstructions(code, section, note);
         return new SelfCarePlanTemplateResponse.ActivityTemplateResponse(
-                code, title, activityDescription(code, section), instructions, target, sourceTitle, sourceUrl, section, note);
+                code, title, activityDescription(code, section), instructions, estimatedMinutes(code), target, sourceTitle, sourceUrl, section, note);
+    }
+
+    private int estimatedMinutes(String code) {
+        return switch (code) {
+            case "WALK_10_MINUTES" -> 10;
+            case "PRE_SLEEP_RELAXATION", "GROUNDING", "UNHOOKING", "MAKING_ROOM" -> 5;
+            case "NOTICE_AND_NAME", "ACT_ON_VALUES", "SELF_KINDNESS", "TRACK_DAILY_STEPS", "SLEEP_DIARY", "CONSISTENT_WAKE_TIME", "QUIET_SLEEP_ENVIRONMENT" -> 3;
+            case "SET_WALKING_GOAL", "GRADUAL_WALK_INCREASE", "WEEKLY_SLEEP_REVIEW", "REVIEW_WALKING_PROGRESS" -> 10;
+            default -> 5;
+        };
     }
 
     private String activityDescription(String code, String fallback) {

@@ -1,6 +1,7 @@
 package com.mindcare.emotionservice.selfcare.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record SelfCarePlanRecommendationResponse(
         String templateCode,
@@ -10,5 +11,10 @@ public record SelfCarePlanRecommendationResponse(
         String unit,
         String benchmarkPolicyKey,
         String benchmarkPolicyVersion,
-        String benchmarkSourceUrl
-) {}
+        String benchmarkSourceUrl,
+        List<String> reasons
+) {
+    public SelfCarePlanRecommendationResponse {
+        reasons = reasons == null ? List.of() : List.copyOf(reasons);
+    }
+}

@@ -1,11 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { authApi } from "@/features/auth";
-import { Button, Card, Input, Loading, PageHeader } from "@/shared";
+import { Button, Card, Input, PageHeader } from "@/shared";
 import { tokenStorage } from "@/shared/lib/storage";
 import { ReminderSettings } from "../components/ReminderSettings";
 
 export function SettingsPage() {
-  const sessions = useQuery({ queryKey: ["auth-sessions"], queryFn: authApi.sessions });
   const password = useMutation({
     mutationFn: ({ current, next }: { current: string; next: string }) => authApi.changePassword(current, next),
     onSuccess: () => {
@@ -13,7 +12,6 @@ export function SettingsPage() {
       window.location.assign("/login?reason=password-changed");
     },
   });
-  const revoke = useMutation({ mutationFn: authApi.revokeSession, onSuccess: () => sessions.refetch() });
   const deactivate = useMutation({
     mutationFn: authApi.deactivate,
     onSuccess: () => { tokenStorage.clear(); window.location.assign("/login"); },
@@ -28,7 +26,7 @@ export function SettingsPage() {
   return (
     <div className="space-y-8">
       <ReminderSettings />
-      <PageHeader title="Bảo mật tài khoản" description="Mật khẩu, phiên đăng nhập và trạng thái tài khoản." />
+      <PageHeader title="Bảo mật tài khoản" description="Mật khẩu và trạng thái tài khoản." />
       <Card className="p-7">
         <h2 className="text-xl font-bold">Đổi mật khẩu</h2>
         <form className="mt-5 grid max-w-xl gap-4" onSubmit={changePassword}>
@@ -38,10 +36,6 @@ export function SettingsPage() {
           {password.isError && <p className="text-sm text-rose-600">Không thể đổi mật khẩu.</p>}
           <Button className="w-fit" loading={password.isPending}>Đổi mật khẩu</Button>
         </form>
-      </Card>
-      <Card className="p-7">
-        <h2 className="text-xl font-bold">Phiên đăng nhập</h2>
-        {sessions.isLoading ? <Loading /> : <div className="mt-4 divide-y divide-line">{sessions.data?.map((item) => <div className="flex flex-wrap items-center justify-between gap-4 py-4" key={item.id}><div><p className="font-semibold">{item.userAgent || "Thiết bị không xác định"}</p><p className="text-sm text-muted">{item.ipAddress} · hoạt động {new Date(item.lastSeenAt).toLocaleString("vi-VN")}</p></div><Button disabled={item.revoked} onClick={() => revoke.mutate(item.id)} variant="outline">{item.revoked ? "Đã đăng xuất" : "Đăng xuất phiên"}</Button></div>)}</div>}
       </Card>
       <Card className="border-rose-200 p-7">
         <h2 className="text-xl font-bold text-rose-700">Vô hiệu hóa tài khoản</h2>

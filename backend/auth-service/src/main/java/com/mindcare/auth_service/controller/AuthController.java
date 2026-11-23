@@ -12,6 +12,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Value;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +28,8 @@ public class AuthController {
     private final AccountService accountService;
     private final EmailVerificationService emailVerificationService;
     private final JwtUtil jwtUtil;
+    @Value("${app.refresh-cookie-secure:false}") private boolean refreshCookieSecure;
+    @Value("${app.refresh-token-expiration-days:30}") private long refreshTokenExpirationDays;
 
     @PostMapping("/register")
     public ApiResponse<Void> register(@Valid @RequestBody AuthRequest.Register request) {
@@ -33,11 +38,17 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@Valid @RequestBody AuthRequest.Login request,
+    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody AuthRequest.Login request,
                                            HttpServletRequest servletRequest) {
-        return ApiResponse.success("Đăng nhập thành công",
-                authService.login(request, servletRequest.getHeader("User-Agent"),
-                        servletRequest.getRemoteAddr()));
+        AuthService.LoginSession session = authService.login(request, servletRequest.getHeader("User-Agent"),
+                servletRequest.getRemoteAddr());
+        return withRefreshCookie("Đăng nhập thành công", session);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<AuthResponse>> refresh(
+            @CookieValue(value = "mindcare.refresh", required = false) String refreshToken) {
+        return withRefreshCookie("Đã làm mới phiên đăng nhập", authService.refresh(refreshToken));
     }
 
     @GetMapping("/me")
@@ -79,13 +90,24 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(Authentication authentication, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> logout(Authentication authentication, HttpServletRequest request) {
         String authorization = request.getHeader("Authorization");
         if (authorization != null && authorization.startsWith("Bearer ")) {
             accountService.revokeSession(authentication.getName(),
                     jwtUtil.extractSessionId(authorization.substring(7)));
         }
-        return ApiResponse.success("Đăng xuất thành công", null);
+        ResponseCookie expiredCookie = ResponseCookie.from("mindcare.refresh", "")
+                .httpOnly(true).secure(refreshCookieSecure).sameSite("Strict").path("/api/auth").maxAge(0).build();
+        return ResponseEntity.ok().header(org.springframework.http.HttpHeaders.SET_COOKIE, expiredCookie.toString())
+                .body(ApiResponse.success("Đăng xuất thành công", null));
+    }
+
+    private ResponseEntity<ApiResponse<AuthResponse>> withRefreshCookie(String message, AuthService.LoginSession session) {
+        ResponseCookie cookie = ResponseCookie.from("mindcare.refresh", session.refreshToken())
+                .httpOnly(true).secure(refreshCookieSecure).sameSite("Strict").path("/api/auth")
+                .maxAge(java.time.Duration.ofDays(refreshTokenExpirationDays)).build();
+        return ResponseEntity.ok().header(org.springframework.http.HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(ApiResponse.success(message, session.response()));
     }
 
     @PostMapping("/verify-email")

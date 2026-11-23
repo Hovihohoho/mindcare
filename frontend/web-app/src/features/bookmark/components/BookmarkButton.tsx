@@ -3,11 +3,12 @@ import { Bookmark } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/shared";
 import { bookmarkApi, type BookmarkType } from "../api/bookmark.api";
+import { tokenStorage } from "@/shared/lib/storage";
 
 export function BookmarkButton({ type, targetId, className }: { type: BookmarkType; targetId: string; className?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const authenticated = Boolean(localStorage.getItem("mindcare.accessToken"));
+  const authenticated = Boolean(tokenStorage.get());
   const bookmarks = useQuery({ queryKey: ["bookmarks"], queryFn: bookmarkApi.list, enabled: authenticated });
   const saved = bookmarks.data?.some((item) => item.targetType === type && item.targetId === targetId) ?? false;
   const mutation = useMutation({

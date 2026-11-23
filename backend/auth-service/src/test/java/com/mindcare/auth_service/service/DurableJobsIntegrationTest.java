@@ -15,6 +15,7 @@ import com.mindcare.auth_service.repository.*;
 import com.mindcare.auth_service.support.AbstractPostgreSqlIntegrationTest;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
@@ -51,6 +52,7 @@ class DurableJobsIntegrationTest extends AbstractPostgreSqlIntegrationTest {
         String url = "http://127.0.0.1:" + downstream.getAddress().getPort();
         properties.add("app.emotion-service-url", () -> url);
         properties.add("app.ai-service-url", () -> url);
+        properties.add("app.deletion.worker-enabled", () -> false);
     }
 
     private static HttpServer server() {
@@ -66,7 +68,15 @@ class DurableJobsIntegrationTest extends AbstractPostgreSqlIntegrationTest {
                         aiCalls.incrementAndGet(); status = aiStatus.get();
                     }
                 }
-                request.sendResponseHeaders(status, -1);
+                if (status == 503) {
+                    byte[] body = "retry later".getBytes(StandardCharsets.UTF_8);
+                    request.sendResponseHeaders(status, body.length);
+                    request.getResponseBody().write(body);
+                } else {
+                    // JDK HttpServer can abort a body-less 204 connection on Windows.
+                    // The production client only requires a successful 2xx response.
+                    request.sendResponseHeaders(status == 204 ? 200 : status, 0);
+                }
                 request.close();
             });
             server.start();

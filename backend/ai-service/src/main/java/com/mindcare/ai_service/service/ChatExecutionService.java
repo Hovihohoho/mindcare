@@ -28,6 +28,7 @@ public class ChatExecutionService {
     private final ObjectMapper mapper;
     private final Validator validator;
     private final AccountErasureService erasure;
+    private final AiChatConsentService consent;
     @Value("${ai.chat.requests-per-minute:12}") private int requestsPerMinute = 12;
 
     @Transactional
@@ -48,6 +49,7 @@ public class ChatExecutionService {
             }
             UUID requestId = request.requestId() == null ? UUID.randomUUID() : request.requestId();
             erasure.requireActive(userId);
+            consent.requireAccepted(userId);
             String fingerprint = fingerprint(request);
             var existing = jdbc.query(
                     "SELECT fingerprint, response_json FROM ai_schema.ai_chat_requests WHERE user_id=? AND request_id=?",

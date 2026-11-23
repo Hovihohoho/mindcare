@@ -1,6 +1,8 @@
 -- Local/demo seed data for the retained MindCare capabilities.
 -- All demo accounts use the password: MindCare@123
 
+\i /opt/mindcare/ai-knowledge-seed.sql
+
 INSERT INTO auth_schema.users
     (id, role_id, email, password_hash, full_name, is_active, email_verified, created_at)
 SELECT md5('mindcare-demo-' || account.email)::UUID,

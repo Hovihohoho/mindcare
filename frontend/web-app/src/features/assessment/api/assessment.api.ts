@@ -22,8 +22,8 @@ export const assessmentApi = {
     const { data } = await httpClient.get<AssessmentResult>(`/api/v1/assessment-results/${resultId}`);
     return data;
   },
-  async analyzeRisk(): Promise<RiskAlert | null> {
-    const { data } = await httpClient.post<RiskAlert | null>("/api/v1/risk-alerts/analyze");
+  async analyzeRisk(resultId: string): Promise<RiskAlert | null> {
+    const { data } = await httpClient.post<RiskAlert | null>("/api/v1/risk-alerts/analyze", null, { params: { resultId } });
     return data;
   },
   async history(from: string, to: string) {

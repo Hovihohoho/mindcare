@@ -9,6 +9,7 @@ import { DataFeedback } from '@/components/data-states';
 import { SearchField } from '@/components/search-field';
 import { ScreenHeader } from '@/components/screen-header';
 import { useAuth } from '@/features/auth/auth-context';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { aiService, type ChatSafetyDirective, type ChatSource, type ConversationSummary } from '@/services/ai/ai.service';
 import { ApiClientError } from '@/services/api/api.client';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
@@ -119,11 +120,7 @@ export default function AiSupportScreen() {
   return (
     <AppScreen>
       <ScreenHeader
-        action={(
-          <Pressable accessibilityLabel="Tùy chọn cuộc trò chuyện" accessibilityRole="button" onPress={() => setMenuOpen((value) => !value)} style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
-            <Ionicons color={colors.ink} name="ellipsis-horizontal" size={23} />
-          </Pressable>
-        )}
+        action={<View style={styles.headerActions}><NotificationBell /><Pressable accessibilityLabel="Tùy chọn cuộc trò chuyện" accessibilityRole="button" onPress={() => setMenuOpen((value) => !value)} style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}><Ionicons color={colors.ink} name="ellipsis-horizontal" size={23} /></Pressable></View>}
         description="Hỗ trợ trò chuyện và sắp xếp suy nghĩ"
         title="AI hỗ trợ"
       />
@@ -219,6 +216,7 @@ function makeId(prefix: string) {
 const styles = StyleSheet.create({
   list: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.page, paddingBottom: spacing.md },
   dateLabel: { alignSelf: 'center', color: colors.muted, fontFamily: fonts.medium, fontSize: type.caption, marginBottom: spacing.xxs },
+  headerActions: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
   menuButton: { alignItems: 'center', borderRadius: radius.sm, height: 44, justifyContent: 'center', width: 44 },
   pressed: { opacity: 0.65 },
   menu: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, marginBottom: spacing.sm, marginHorizontal: spacing.page, overflow: 'hidden' },

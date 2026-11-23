@@ -11,8 +11,8 @@ import java.util.UUID;
 // Khai báo các nghiệp vụ phân tích, truy xuất và cập nhật cảnh báo.
 public interface RiskService {
 
-    // Phân tích rủi ro từ kết quả đánh giá gần nhất.
-    Optional<RiskAlertResponse> analyzeRisk(UUID userId);
+    // Phân tích rủi ro từ đúng kết quả đánh giá người dùng đang xem.
+    Optional<RiskAlertResponse> analyzeRisk(UUID userId, UUID resultId);
     // Phân tích rủi ro từ một kết quả đánh giá cụ thể.
     Optional<RiskAlertResponse> analyzeAssessmentResult(UUID userId,
             com.mindcare.emotionservice.assessment.dto.AssessmentResultResponse result);

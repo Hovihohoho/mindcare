@@ -46,7 +46,7 @@ class StressPredictionRecordServiceTest {
 
         assertThat(response.alertLevel()).isEqualTo("ELEVATED");
         assertThat(response.notificationRequired()).isTrue();
-        verify(events).publishEvent(any());
+        verify(events).publishEvent(any(com.mindcare.emotionservice.stressprediction.event.StressPredictionAlertEvent.class));
     }
 
     @Test

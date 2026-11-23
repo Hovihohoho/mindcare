@@ -29,10 +29,12 @@ public class RiskAlertController {
 
     public RiskAlertController(RiskService riskService) { this.riskService = riskService; }
 
-    // Phân tích rủi ro từ kết quả đánh giá gần nhất.
+    // Phân tích rủi ro từ đúng kết quả đánh giá đang được yêu cầu.
     @PostMapping("/analyze")
-    public Optional<RiskAlertResponse> analyze(@AuthenticationPrincipal AuthenticatedUser user) {
-        return riskService.analyzeRisk(user.userId());
+    public Optional<RiskAlertResponse> analyze(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam UUID resultId) {
+        return riskService.analyzeRisk(user.userId(), resultId);
     }
 
     // Phân tích chỉ số sức khỏe và tạo cảnh báo khi cần.

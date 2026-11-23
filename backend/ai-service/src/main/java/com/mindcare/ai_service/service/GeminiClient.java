@@ -6,6 +6,7 @@ import com.mindcare.ai_service.config.GeminiProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
@@ -141,7 +142,15 @@ public class GeminiClient {
         try {
             JsonNode response = RestClient.builder().baseUrl(properties.baseUrl()).requestFactory(factory).build().post().uri(path)
                     .header("x-goog-api-key", properties.apiKey())
-                    .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
+                    .contentType(MediaType.APPLICATION_JSON).body(body).exchange((request, providerResponse) -> {
+                        HttpStatusCode status = providerResponse.getStatusCode();
+                        if (status.value() == 204) return null;
+                        if (status.isError()) {
+                            throw new RestClientResponseException("Gemini API lỗi: " + status.value(), status,
+                                    providerResponse.getStatusText(), providerResponse.getHeaders(), null, null);
+                        }
+                        return providerResponse.bodyTo(JsonNode.class);
+                    });
             if (response == null) {
                 log.warn("ai_provider_error operation={} kind=EmptyResponse", path);
                 throw new IllegalStateException("Dịch vụ AI không trả về nội dung");
@@ -152,7 +161,9 @@ public class GeminiClient {
             throw new IllegalStateException("Gemini API lỗi: " + exception.getStatusCode(), exception);
         } catch (RestClientException exception) {
             log.warn("ai_provider_error operation={} kind={}", path, exception.getClass().getSimpleName());
-            throw new IllegalStateException("Dịch vụ AI tạm thời không khả dụng", exception);
+            // Some HTTP stacks surface a 204/no-body response as a connection close rather than
+            // exposing the status code. Keep that case controlled and actionable to the caller.
+            throw new IllegalStateException("Dịch vụ AI không trả về nội dung hoặc tạm thời không khả dụng", exception);
         } finally {
             log.info("ai_provider_latency operation={} duration_ms={}", path,
                     (System.nanoTime() - started) / 1_000_000);

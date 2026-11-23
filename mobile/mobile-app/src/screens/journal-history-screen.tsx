@@ -3,7 +3,7 @@
  * contrast: pass · mobile: 360–430 dp · pre-emit critique: P5 H5 E5 S5 R5 V4
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import type { EmotionJournal } from '@/features/emotion/emotion.types';
 import { useEmotionCalendar } from '@/features/emotion/use-emotion-calendar';
 import { JournalCard } from '@/screens/journal-screen';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
+import { goBackOr } from '@/navigation/back-navigation';
 
 const filters: FilterOption[] = [
   { id: 'all', label: 'Tất cả cảm xúc' },
@@ -26,6 +27,7 @@ const filters: FilterOption[] = [
 
 export default function JournalHistoryScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const listRef = useRef<FlatList<EmotionJournal>>(null);
   const daySectionOffset = useRef(0);
   const today = useMemo(() => startOfDay(new Date()), []);
@@ -66,7 +68,7 @@ export default function JournalHistoryScreen() {
   return (
     <AppScreen>
       <View style={styles.header}>
-        <Pressable accessibilityLabel="Quay lại Nhật ký cảm xúc" accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+        <Pressable accessibilityLabel="Quay lại Nhật ký cảm xúc" accessibilityRole="button" onPress={() => goBackOr(returnTo, '/(tabs)/journal')} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Ionicons color={colors.ink} name="arrow-back" size={22} />
         </Pressable>
         <View style={styles.headerCopy}>
@@ -82,7 +84,7 @@ export default function JournalHistoryScreen() {
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void refresh()} refreshing={refreshing} tintColor={colors.brand} />}
-        renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel="Mở chi tiết nhật ký" onPress={() => router.push({ pathname: '/journal/[id]', params: { id: item.id } })}><JournalCard item={item} /></Pressable>}
+        renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel="Mở chi tiết nhật ký" onPress={() => router.push({ pathname: '/journal/[id]', params: { id: item.id, returnTo: '/journal-history' } })}><JournalCard item={item} /></Pressable>}
         ListHeaderComponent={(
           <View style={styles.listHeader}>
             {calendarLoading ? <EmotionCalendarSkeleton /> : calendarError ? (

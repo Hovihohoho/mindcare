@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { Button } from "@/shared";
 
 export function TrustSection() {
   return (
@@ -10,8 +9,8 @@ export function TrustSection() {
         <div className="relative mx-auto max-w-[680px]">
           <h2 className="text-3xl font-bold leading-10">Sẵn sàng để bắt đầu hành trình thấu hiểu bản thân?</h2>
           <p className="mt-4 text-lg leading-7 text-white/90">Tạo tài khoản để lưu nhật ký cảm xúc, kết quả đánh giá và tiếp tục hành trình của bạn trên mọi thiết bị.</p>
-          <Link className="mt-8 inline-block" to="/register">
-            <Button className="bg-white px-16 text-brand-700 hover:bg-slate-50" size="lg">Tạo tài khoản miễn phí</Button>
+          <Link className="focus-ring mt-8 inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-brand-700! hover:bg-slate-50" to="/register">
+            Tạo tài khoản miễn phí
           </Link>
         </div>
       </div>

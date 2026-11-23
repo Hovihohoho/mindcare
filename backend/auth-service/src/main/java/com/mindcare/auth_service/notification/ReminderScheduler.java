@@ -50,20 +50,20 @@ public class ReminderScheduler {
     // Chọn tiêu đề theo loại lời nhắc.
     private String title(String type) {
         return switch (type) {
-            case "STRESS_THREE_DAY" -> "M?t l?i h?i th?m cho h?m nay";
-            case "STRESS_WEEKLY_SUMMARY" -> "T?ng k?t stress tu?n qua";
-            case "DAILY_CHECK_IN" -> "M?t ph?t cho c?m x?c h?m nay";
-            default -> "M?t ho?t ??ng nh? cho ch?nh m?nh";
+            case "STRESS_THREE_DAY" -> "Một lời hỏi thăm cho hôm nay";
+            case "STRESS_WEEKLY_SUMMARY" -> "Tổng kết stress tuần qua";
+            case "DAILY_CHECK_IN" -> "Một phút cho cảm xúc hôm nay";
+            default -> "Một hoạt động nhỏ cho chính mình";
         };
     }
 
     private String message(String type, ReminderCompletionClient.Status status) {
         return switch (type) {
-            case "STRESS_THREE_DAY" -> "Ba ng?y d? li?u g?n ??y c? t?n hi?u c?n ???c quan t?m. H?m nay b?n c?m th?y th? n?o?";
-            case "STRESS_WEEKLY_SUMMARY" -> "Tu?n qua c? d? li?u trong " + status.weeklyObservedDays()
-                    + " ng?y, " + status.weeklyHighStressDays() + " ng?y c? t?n hi?u stress cao. H?y xem l?i c?m nh?n c?a b?n.";
-            case "DAILY_CHECK_IN" -> "B?n ?ang c?m th?y th? n?o? H?y ghi nh?n khi b?n th?y ph? h?p.";
-            default -> "K? ho?ch t? ch?m s?c c?a b?n v?n ?ang ch?. Kh?ng sao n?u h?m nay b?n ch? l?m m?t b??c nh?.";
+            case "STRESS_THREE_DAY" -> "Ba ngày dữ liệu gần đây có tín hiệu cần được quan tâm. Hôm nay bạn cảm thấy thế nào?";
+            case "STRESS_WEEKLY_SUMMARY" -> "Tuần qua có dữ liệu trong " + status.weeklyObservedDays()
+                    + " ngày, " + status.weeklyHighStressDays() + " ngày có tín hiệu stress cao. Hãy xem lại cảm nhận của bạn.";
+            case "DAILY_CHECK_IN" -> "Bạn đang cảm thấy thế nào? Hãy ghi nhận khi bạn thấy phù hợp.";
+            default -> "Kế hoạch tự chăm sóc của bạn vẫn đang chờ. Không sao nếu hôm nay bạn chỉ làm một bước nhỏ.";
         };
     }
 

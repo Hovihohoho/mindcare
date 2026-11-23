@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,8 +9,10 @@ import { useAuth } from '@/features/auth/auth-context';
 import { authService } from '@/services/auth/auth.service';
 import { privacyService } from '@/services/privacy/privacy.service';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
+import { goBackOr } from '@/navigation/back-navigation';
 
 export default function DataRightsScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { session, logout } = useAuth();
   const [password, setPassword] = useState('');
   const [action, setAction] = useState<'export' | 'delete' | null>(null);
@@ -60,7 +62,7 @@ export default function DataRightsScreen() {
 
   return (
     <AppScreen>
-      <ScreenHeader description="Tải bản sao hoặc xóa dữ liệu của bạn" onBack={() => router.back()} title="Quyền dữ liệu" />
+      <ScreenHeader description="Tải bản sao hoặc xóa dữ liệu của bạn" onBack={() => goBackOr(returnTo, '/(tabs)/settings')} title="Quyền dữ liệu" />
       <View style={styles.card}>
         <Text style={styles.title}>Tải dữ liệu của tôi</Text>
         <Text style={styles.description}>Bao gồm hồ sơ, nhật ký, đánh giá, Health Connect, kế hoạch tự chăm sóc và hội thoại AI.</Text>

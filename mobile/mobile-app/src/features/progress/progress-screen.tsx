@@ -9,6 +9,7 @@ import { AppScreen } from '@/components/app-screen';
 import { SectionHeader } from '@/components/section-header';
 import { EmotionTrendChart } from '@/features/emotion/emotion-trend-chart';
 import { useAuth } from '@/features/auth/auth-context';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { colors, fonts, radius, spacing, type } from '@/theme/tokens';
 import { progressService, type ProgressData } from './progress.service';
 import type { StoredStressPredictionDetail } from '@/features/stress/stress.types';
@@ -95,14 +96,13 @@ export function ProgressScreen() {
         refreshControl={<RefreshControl onRefresh={() => { setLoading(true); void load(); }} refreshing={loading} tintColor={colors.brand} />}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.date}>7 NGÀY GẦN NHẤT</Text>
-        <Text accessibilityRole="header" style={styles.title}>Theo dõi sức khỏe của bạn</Text>
+        <View style={styles.headingRow}><View style={styles.headingCopy}><Text style={styles.date}>7 NGÀY GẦN NHẤT</Text><Text accessibilityRole="header" style={styles.title}>Theo dõi sức khỏe của bạn</Text></View><NotificationBell /></View>
         <Text style={styles.intro}>Nhìn vào các thay đổi theo thời gian, thay vì đánh giá một ngày đơn lẻ.</Text>
 
         {error ? <View style={styles.notice}><Text style={styles.noticeTitle}>Chưa tải được tiến trình</Text><Text style={styles.noticeText}>Kéo xuống để thử lại. Dữ liệu gốc của bạn không bị ảnh hưởng.</Text></View> : null}
 
         <View style={styles.rule} />
-        <SectionHeader actionLabel="Xem lịch" onAction={() => router.push('/journal-history')} title="Cảm xúc" />
+        <SectionHeader actionLabel="Xem lịch" onAction={() => router.push({ pathname: '/journal-history', params: { returnTo: '/(tabs)/progress' } })} title="Cảm xúc" />
         <View style={styles.chartCard}>
           <EmotionTrendChart points={data?.emotionTrends ?? []} />
           <Text style={styles.caption}>{data?.currentCheckIns ?? 0} check-in trong tuần · Dữ liệu giúp bạn theo dõi, không dùng để chẩn đoán.</Text>
@@ -176,6 +176,8 @@ function Trend({ label, value, detail, last }: { label: string; value: string; d
 
 const styles = StyleSheet.create({
   content: { padding: spacing.page, paddingBottom: 36 },
+  headingRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
+  headingCopy: { flex: 1, minWidth: 0 },
   date: { color: colors.muted, fontFamily: fonts.semibold, fontSize: type.caption, letterSpacing: .7 },
   title: { color: colors.ink, fontFamily: fonts.bold, fontSize: type.title, letterSpacing: -.8, lineHeight: 38, marginTop: 4 },
   intro: { color: colors.muted, fontFamily: fonts.regular, fontSize: type.body, lineHeight: 23, marginTop: 10, maxWidth: 350 },

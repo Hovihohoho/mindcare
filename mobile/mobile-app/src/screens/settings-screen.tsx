@@ -1,6 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
-import { useNotifications } from '@/features/notifications/notification-context';
+import { router } from 'expo-router';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { AppScreen } from '@/components/app-screen';
 import { DataFeedback, SkeletonList } from '@/components/data-states';
@@ -29,8 +28,6 @@ async function loadSettings(token: string): Promise<SettingItem[]> {
 
 export default function SettingsScreen() {
   const { logout } = useAuth();
-  const { unreadCount, refresh } = useNotifications();
-  useFocusEffect(useCallback(() => { void refresh().catch(() => undefined); }, [refresh]));
   const { data, loading, refreshing, error, reload } = useAuthenticatedList(loadSettings);
   const sections = [
     { title: 'Tài khoản', data: data.filter((item) => ['s1', 's2', 's3'].includes(item.id)) },
@@ -41,8 +38,8 @@ export default function SettingsScreen() {
 
   return (
     <AppScreen>
-      <View style={{ paddingHorizontal: spacing.page, paddingBottom: spacing.sm }}>
-        <ListItem title="Thông báo" description="Mở hộp thư thông báo" icon="notifications-outline" groupStart groupEnd onPress={() => router.push('/notifications')} trailing={unreadCount !== null && unreadCount > 0 ? <Text accessibilityLabel={`${unreadCount} thông báo chưa đọc`} style={{ color: colors.brandDark, fontFamily: fonts.bold }}>{unreadCount > 99 ? '99+' : unreadCount}</Text> : undefined} />
+      <View style={styles.notificationRow}>
+        <NotificationBell />
       </View>
       {loading ? <SkeletonList rows={3} /> : error ? (
         <DataFeedback actionLabel="Thử lại" description={error} kind="error" onAction={() => void reload()} title="Cài đặt chưa được tải" />
@@ -63,7 +60,7 @@ export default function SettingsScreen() {
               groupEnd={index === section.data.length - 1}
               groupStart={index === 0}
               icon={iconMap[item.icon]}
-              onPress={item.id === 's1' ? () => router.push('/profile') : item.id === 's5' ? () => router.push('/sessions') : item.id === 's9' ? () => router.push('/change-password') : item.id === 's6' ? () => router.push('/health-connect') : item.id === 's7' ? () => router.push('/data-rights') : item.id === 's8' ? () => router.push('/reminders') : undefined}
+              onPress={item.id === 's1' ? () => router.push({ pathname: '/profile', params: { returnTo: '/(tabs)/settings' } }) : item.id === 's5' ? () => router.push({ pathname: '/sessions', params: { returnTo: '/(tabs)/settings' } }) : item.id === 's9' ? () => router.push({ pathname: '/change-password', params: { returnTo: '/(tabs)/settings' } }) : item.id === 's6' ? () => router.push({ pathname: '/health-connect', params: { returnTo: '/(tabs)/settings' } }) : item.id === 's7' ? () => router.push({ pathname: '/data-rights', params: { returnTo: '/(tabs)/settings' } }) : item.id === 's8' ? () => router.push({ pathname: '/reminders', params: { returnTo: '/(tabs)/settings' } }) : undefined}
               showDivider={index !== section.data.length - 1}
               title={item.title}
             />
@@ -84,6 +81,7 @@ const iconMap = {
 } as const;
 
 const styles = StyleSheet.create({
+  notificationRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'flex-end', paddingBottom: spacing.sm, paddingHorizontal: spacing.page },
   list: { paddingHorizontal: spacing.page, paddingBottom: 96 },
   profileIntro: { borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.xl, paddingTop: spacing.sm },
   eyebrow: { color: colors.muted, fontFamily: fonts.semibold, fontSize: type.caption, letterSpacing: .7 },

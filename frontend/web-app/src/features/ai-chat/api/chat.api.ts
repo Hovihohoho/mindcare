@@ -49,3 +49,15 @@ export async function renameConversation(id: string, title: string) {
 export async function deleteConversation(id: string) {
   await httpClient.delete(`/api/ai/chat/conversations/${id}`);
 }
+
+export interface AiChatConsent { accepted: boolean; policyVersion: string; acceptedAt: string | null; }
+
+export async function getAiChatConsent() {
+  const { data } = await httpClient.get<ApiResponse<AiChatConsent>>("/api/ai/privacy/chat-consent");
+  return data.data;
+}
+
+export async function acceptAiChatConsent() {
+  const { data } = await httpClient.post<ApiResponse<AiChatConsent>>("/api/ai/privacy/chat-consent");
+  return data.data;
+}
