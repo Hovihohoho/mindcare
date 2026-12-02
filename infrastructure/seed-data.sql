@@ -1,6 +1,8 @@
 -- Local/demo seed data for the retained MindCare capabilities.
 -- All demo accounts use the password: MindCare@123
 
+\i /opt/mindcare/ai-knowledge-seed.sql
+
 INSERT INTO auth_schema.users
     (id, role_id, email, password_hash, full_name, is_active, email_verified, created_at)
 SELECT md5('mindcare-demo-' || account.email)::UUID,
@@ -18,6 +20,9 @@ FROM (VALUES
     ('user4@mindcare.local', 'Phạm Ngọc Mai', 'ROLE_USER'),
     ('user5@mindcare.local', 'Võ Đức Anh', 'ROLE_USER'),
     ('user6@mindcare.local', 'Đặng Khánh Linh', 'ROLE_USER'),
+    ('user7@mindcare.local', 'Demo User 7', 'ROLE_USER'),
+    ('user8@mindcare.local', 'Demo User 8', 'ROLE_USER'),
+    ('user9@mindcare.local', 'Demo User 9', 'ROLE_USER'),
     ('admin@mindcare.local', 'Quản trị MindCare', 'ROLE_ADMIN')
 ) AS account(email, full_name, role_name)
 JOIN auth_schema.roles ON roles.name = account.role_name
@@ -98,12 +103,13 @@ ON CONFLICT (id) DO UPDATE SET
     safety_level = EXCLUDED.safety_level,
     created_at = EXCLUDED.created_at;
 
--- Seven days of emotion journals for each demo user.
+-- Seven days of emotion journals for the secondary demo users.  The primary
+-- account receives a richer 30-day history below.
 WITH demo_users AS (
     SELECT id, email
     FROM auth_schema.users
     WHERE email IN (
-        'user1@mindcare.local', 'user2@mindcare.local', 'user3@mindcare.local',
+        'user2@mindcare.local', 'user3@mindcare.local',
         'user4@mindcare.local', 'user5@mindcare.local', 'user6@mindcare.local'
     )
 ), journal_days(day_offset, emotion_type, content, energy_level, stress_level, sleep_quality) AS (
@@ -131,6 +137,58 @@ SELECT md5('demo-emotion-journal-' || demo_users.email || '-' || journal_days.da
        NULL
 FROM demo_users
 CROSS JOIN journal_days
+ON CONFLICT (id) DO UPDATE SET
+    emotion_type = EXCLUDED.emotion_type,
+    content = EXCLUDED.content,
+    energy_level = EXCLUDED.energy_level,
+    stress_level = EXCLUDED.stress_level,
+    sleep_quality = EXCLUDED.sleep_quality,
+    created_at = EXCLUDED.created_at,
+    updated_at = EXCLUDED.updated_at,
+    deleted_at = NULL;
+
+-- Keep exactly 2-4 emotional check-ins per day for the primary demo account.
+-- The values are deterministic per date, so rerunning this seed is safe and
+-- does not create duplicates.  Remove only the old, explicitly named seed
+-- rows that were used before this richer history existed.
+DELETE FROM emotion_schema.emotion_journals journal
+USING auth_schema.users demo_user
+WHERE demo_user.email = 'user1@mindcare.local'
+  AND journal.user_id = demo_user.id
+  AND journal.id IN (
+      SELECT md5('demo-emotion-journal-' || demo_user.email || '-' || day_offset)::UUID
+      FROM generate_series(0, 6) AS day_offset
+  );
+
+WITH demo_user AS (
+    SELECT id, email FROM auth_schema.users WHERE email = 'user1@mindcare.local'
+), journal_entries AS (
+    SELECT day_value::date AS journal_day, entry_number
+    FROM generate_series(CURRENT_DATE - 29, CURRENT_DATE, INTERVAL '1 day') AS day_value
+    CROSS JOIN LATERAL generate_series(
+        1,
+        2 + mod(abs(hashtext(day_value::date::text || '-mindcare')), 3)
+    ) AS entry_number
+)
+INSERT INTO emotion_schema.emotion_journals
+    (id, user_id, emotion_type, content, energy_level, stress_level, sleep_quality,
+     created_at, updated_at, deleted_at)
+SELECT md5('demo-emotion-month-' || demo_user.email || '-' || journal_day || '-' || entry_number)::UUID,
+       demo_user.id,
+       (ARRAY['NEUTRAL', 'HAPPY', 'STRESSED', 'SAD'])[1 + mod(abs(hashtext(journal_day::text || '-' || entry_number)), 4)],
+       CASE mod(abs(hashtext(journal_day::text || '-' || entry_number)), 4)
+           WHEN 0 THEN 'Mình dành vài phút kiểm tra cảm xúc và điều chỉnh nhịp làm việc.'
+           WHEN 1 THEN 'Hôm nay mình có một khoảnh khắc tích cực và muốn ghi lại.'
+           WHEN 2 THEN 'Có một vài việc làm mình căng thẳng, nên mình đã nghỉ ngắn.'
+           ELSE 'Mình cảm thấy hơi mệt và ưu tiên nghỉ ngơi, uống nước.'
+       END,
+       2 + mod(abs(hashtext('energy-' || journal_day || '-' || entry_number)), 4),
+       1 + mod(abs(hashtext('stress-' || journal_day || '-' || entry_number)), 5),
+       2 + mod(abs(hashtext('sleep-' || journal_day || '-' || entry_number)), 4),
+       journal_day + TIME '08:00' + make_interval(hours => entry_number * 4),
+       journal_day + TIME '08:00' + make_interval(hours => entry_number * 4),
+       NULL
+FROM demo_user CROSS JOIN journal_entries
 ON CONFLICT (id) DO UPDATE SET
     emotion_type = EXCLUDED.emotion_type,
     content = EXCLUDED.content,
@@ -226,6 +284,107 @@ ON CONFLICT (id) DO UPDATE SET
     recorded_at=EXCLUDED.recorded_at, start_time=EXCLUDED.start_time, end_time=EXCLUDED.end_time,
     source_last_modified_at=EXCLUDED.source_last_modified_at, deleted_at=NULL;
 
+-- A full rolling 30-day Health Connect history for the primary demo account.
+-- This is intentionally synthetic local demo data; source_type/data_origin
+-- mirror the records produced by the Health Connect sync contract.
+WITH demo_user AS (
+    SELECT id, email FROM auth_schema.users WHERE email = 'user1@mindcare.local'
+), health_days AS (
+    SELECT day_offset,
+           6.2 + mod(abs(hashtext('sleep-' || day_offset)), 18) / 10.0 AS sleep_hours,
+           3500 + mod(abs(hashtext('steps-' || day_offset)), 6500) AS steps,
+           62 + mod(abs(hashtext('hr-' || day_offset)), 20) AS resting_hr,
+           96 + mod(abs(hashtext('spo2-' || day_offset)), 3) AS spo2,
+           15 + mod(abs(hashtext('exercise-' || day_offset)), 46) AS exercise_minutes
+    FROM generate_series(0, 29) AS day_offset
+)
+INSERT INTO emotion_schema.health_metrics
+    (id, user_id, metric_type, metric_value, unit, source_type, recorded_at,
+     created_at, updated_at, deleted_at, external_sample_id, start_time, end_time,
+     source_name, data_origin, source_last_modified_at, record_details)
+SELECT md5('demo-health-sleep-' || demo_user.email || '-' || health_days.day_offset)::UUID,
+       demo_user.id, 'SLEEP_SESSION', NULL, NULL, 'HEALTH_CONNECT',
+       CURRENT_DATE - health_days.day_offset + TIME '06:30',
+       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL,
+       'demo-sleep-' || health_days.day_offset,
+       CURRENT_DATE - health_days.day_offset + TIME '06:30' - make_interval(mins => (health_days.sleep_hours * 60)::INTEGER),
+       CURRENT_DATE - health_days.day_offset + TIME '06:30',
+       'Health Connect demo', 'HEALTH_CONNECT', CURRENT_TIMESTAMP,
+       jsonb_build_object('stage', 'TOTAL', 'demoData', true)
+FROM demo_user CROSS JOIN health_days
+ON CONFLICT (id) DO UPDATE SET
+    recorded_at = EXCLUDED.recorded_at, start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time,
+    source_name = EXCLUDED.source_name, data_origin = EXCLUDED.data_origin,
+    source_last_modified_at = EXCLUDED.source_last_modified_at, record_details = EXCLUDED.record_details,
+    deleted_at = NULL;
+
+WITH demo_user AS (
+    SELECT id, email FROM auth_schema.users WHERE email = 'user1@mindcare.local'
+), health_days AS (
+    SELECT day_offset,
+           3500 + mod(abs(hashtext('steps-' || day_offset)), 6500) AS steps,
+           62 + mod(abs(hashtext('hr-' || day_offset)), 20) AS resting_hr,
+           96 + mod(abs(hashtext('spo2-' || day_offset)), 3) AS spo2
+    FROM generate_series(0, 29) AS day_offset
+), point_metrics(metric_type, unit) AS (
+    VALUES ('STEP_COUNT', 'count'), ('HEART_RATE', 'bpm'), ('SPO2', '%')
+)
+INSERT INTO emotion_schema.health_metrics
+    (id, user_id, metric_type, metric_value, unit, source_type, recorded_at,
+     created_at, updated_at, deleted_at, external_sample_id, source_name,
+     data_origin, source_last_modified_at, record_details)
+SELECT md5('demo-health-' || lower(point_metrics.metric_type) || '-' || demo_user.email || '-' || health_days.day_offset)::UUID,
+       demo_user.id, point_metrics.metric_type,
+       CASE point_metrics.metric_type
+           WHEN 'STEP_COUNT' THEN health_days.steps
+           WHEN 'HEART_RATE' THEN health_days.resting_hr
+           ELSE health_days.spo2
+       END,
+       point_metrics.unit, 'HEALTH_CONNECT',
+       CURRENT_DATE - health_days.day_offset + CASE point_metrics.metric_type
+           WHEN 'STEP_COUNT' THEN TIME '21:00'
+           WHEN 'HEART_RATE' THEN TIME '07:00'
+           ELSE TIME '07:05'
+       END,
+       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL,
+       'demo-' || lower(point_metrics.metric_type) || '-' || health_days.day_offset,
+       'Health Connect demo', 'HEALTH_CONNECT', CURRENT_TIMESTAMP,
+       CASE WHEN point_metrics.metric_type = 'HEART_RATE'
+           THEN '{"measurementContext":"RESTING","demoData":true}'::jsonb
+           ELSE '{"demoData":true}'::jsonb END
+FROM demo_user CROSS JOIN health_days CROSS JOIN point_metrics
+ON CONFLICT (id) DO UPDATE SET
+    metric_value = EXCLUDED.metric_value, recorded_at = EXCLUDED.recorded_at,
+    source_name = EXCLUDED.source_name, data_origin = EXCLUDED.data_origin,
+    source_last_modified_at = EXCLUDED.source_last_modified_at, record_details = EXCLUDED.record_details,
+    deleted_at = NULL;
+
+WITH demo_user AS (
+    SELECT id, email FROM auth_schema.users WHERE email = 'user1@mindcare.local'
+), exercise_days AS (
+    SELECT day_offset, 15 + mod(abs(hashtext('exercise-' || day_offset)), 46) AS minutes
+    FROM generate_series(0, 29) AS day_offset
+)
+INSERT INTO emotion_schema.health_metrics
+    (id, user_id, metric_type, metric_value, unit, source_type, recorded_at,
+     created_at, updated_at, deleted_at, external_sample_id, start_time, end_time,
+     source_name, data_origin, source_last_modified_at, record_details)
+SELECT md5('demo-health-exercise-' || demo_user.email || '-' || exercise_days.day_offset)::UUID,
+       demo_user.id, 'EXERCISE_SESSION', NULL, NULL, 'HEALTH_CONNECT',
+       CURRENT_DATE - exercise_days.day_offset + TIME '18:00',
+       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL,
+       'demo-exercise-' || exercise_days.day_offset,
+       CURRENT_DATE - exercise_days.day_offset + TIME '18:00' - make_interval(mins => exercise_days.minutes),
+       CURRENT_DATE - exercise_days.day_offset + TIME '18:00',
+       'Health Connect demo', 'HEALTH_CONNECT', CURRENT_TIMESTAMP,
+       '{"exerciseType":"WALKING","demoData":true}'::jsonb
+FROM demo_user CROSS JOIN exercise_days
+ON CONFLICT (id) DO UPDATE SET
+    recorded_at = EXCLUDED.recorded_at, start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time,
+    source_name = EXCLUDED.source_name, data_origin = EXCLUDED.data_origin,
+    source_last_modified_at = EXCLUDED.source_last_modified_at, record_details = EXCLUDED.record_details,
+    deleted_at = NULL;
+
 -- A recent assessment result that appears in the primary demo user's timeline.
 INSERT INTO emotion_schema.assessment_results
     (id, user_id, assessment_id, total_score, risk_level, answers_detail,
@@ -249,24 +408,9 @@ ON CONFLICT (id) DO UPDATE SET
     created_at=EXCLUDED.created_at, updated_at=EXCLUDED.updated_at,
     recommendations=EXCLUDED.recommendations, deleted_at=NULL;
 
--- Visible progress in the current week's self-care plan.
-WITH selected_activities AS (
-    SELECT activity.id, activity.display_order
-    FROM emotion_schema.self_care_activities activity
-    JOIN emotion_schema.self_care_plans plan ON plan.id=activity.plan_id
-    JOIN auth_schema.users demo_user ON demo_user.id=plan.user_id
-    WHERE demo_user.email='user1@mindcare.local' AND activity.display_order < 3
-), completion_days(display_order, day_offset) AS (
-    VALUES (0,0),(0,1),(0,2),(1,0),(1,2),(2,1)
-)
-INSERT INTO emotion_schema.self_care_completions (id, activity_id, completed_on, created_at)
-SELECT md5('demo-care-completion-' || selected_activities.id || '-' || completion_days.day_offset)::UUID,
-       selected_activities.id,
-       LEAST(CURRENT_DATE, date_trunc('week', CURRENT_DATE)::date + completion_days.day_offset),
-       CURRENT_TIMESTAMP
-FROM selected_activities
-JOIN completion_days ON completion_days.display_order=selected_activities.display_order
-ON CONFLICT (id) DO UPDATE SET completed_on=EXCLUDED.completed_on;
+-- Self-care plans and dated completion history are seeded by
+-- seed-self-care-demo.ps1 after the gateway is ready. It reads static template
+-- targets through the API and only adds missing completion rows.
 
 -- Stable demo notifications that make the notification centre useful immediately.
 INSERT INTO auth_schema.notifications

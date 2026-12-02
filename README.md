@@ -9,7 +9,7 @@ MindCare là một nền tảng full-stack hỗ trợ người dùng theo dõi c
 - **Theo dõi wellbeing hằng ngày:** nhật ký cảm xúc, xu hướng cảm xúc, chỉ số sức khỏe và lịch sử đánh giá.
 - **Tự chăm sóc có cấu trúc:** thư viện nội dung đã được duyệt, đánh dấu yêu thích, nhắc nhở và kế hoạch tự chăm sóc.
 - **AI có căn cứ:** chatbot tìm kiếm ngữ nghĩa trên nguồn kiến thức được quản trị, trả lời kèm trích dẫn thay vì dựa hoàn toàn vào mô hình ngôn ngữ.
-- **Dự báo wellness, không phải y tế:** stress score và dự báo sleep/steps/resting heart rate chạy từ mô hình ONNX; hiệu năng và giới hạn được ghi nhận minh bạch trong tài liệu mô hình.
+- **Dự báo căng thẳng, không phải y tế:** stress score chạy từ mô hình ONNX; hiệu năng và giới hạn được ghi nhận minh bạch trong tài liệu mô hình.
 - **An toàn trong tình huống nhạy cảm:** phát hiện tín hiệu khủng hoảng, hướng dẫn tìm hỗ trợ phù hợp và không hứa hẹn can thiệp khẩn cấp.
 
 ## Kiến trúc
@@ -31,14 +31,17 @@ flowchart LR
 
 | Thành phần | Trách nhiệm chính | Công nghệ |
 | --- | --- | --- |
-| `mindcare-frontend/web-app` | Ứng dụng người dùng và quản trị viên | React 19, TypeScript, Vite, Tailwind CSS, React Query |
-| `mobile-app` | Trải nghiệm di động và tích hợp Health Connect/HealthKit | Expo, React Native, TypeScript |
-| `api-gateway` | Điểm vào duy nhất, CORS, định tuyến API/WebSocket | Spring Cloud Gateway |
-| `auth-service` | Đăng ký, xác minh email, JWT, thông báo, bookmark, reminder | Spring Boot, Spring Security, PostgreSQL |
-| `emotion-service` | Nhật ký cảm xúc, assessment, risk alert, health metric, self-care plan | Spring Boot, JPA, Flyway, MapStruct |
-| `ai-service` | RAG, quản trị tài liệu, hội thoại, safety guardrails, inference | Spring Boot, pgvector, Gemini, ONNX Runtime |
-| `ml-training` | Huấn luyện, đánh giá và xuất model ONNX có thể tái lập | Python, scikit-learn, ONNX |
+| `frontend/web-app` | Ứng dụng người dùng và quản trị viên | React 19, TypeScript, Vite, Tailwind CSS, React Query |
+| `mobile/mobile-app` | Trải nghiệm di động và tích hợp Health Connect/HealthKit | Expo, React Native, TypeScript |
+| `backend/api-gateway` | Điểm vào duy nhất, CORS, định tuyến API/WebSocket | Spring Cloud Gateway |
+| `backend/auth-service` | Đăng ký, xác minh email, JWT, thông báo, bookmark, reminder | Spring Boot, Spring Security, PostgreSQL |
+| `backend/emotion-service` | Nhật ký cảm xúc, assessment, risk alert, health metric, self-care plan | Spring Boot, JPA, Flyway, MapStruct |
+| `backend/ai-service` | RAG, quản trị tài liệu, hội thoại, safety guardrails, inference | Spring Boot, pgvector, Gemini, ONNX Runtime |
+| `backend/sleep-service` | Phục vụ model dự đoán thời lượng ngủ | Python, FastAPI, scikit-learn |
+| `ai-ml/ml-training` | Huấn luyện, đánh giá và xuất model ONNX có thể tái lập | Python, scikit-learn, ONNX |
 | `infrastructure` | PostgreSQL, pgAdmin, Mailpit và dữ liệu demo | Docker Compose |
+
+[Cấu trúc thư mục và cách kiểm tra từng module](docs/PROJECT-STRUCTURE.md) · [Giải thích luồng xử lý code](docs/GIAI-THICH-CODE.md).
 
 ## Điểm nhấn kỹ thuật
 
@@ -99,15 +102,15 @@ Một vài tùy chọn hữu ích:
 
 ```powershell
 # Frontend
-cd mindcare-frontend\web-app
+cd frontend\web-app
 npm install
 npm run lint
 npm run typecheck
 npm run build
 
 # Mỗi backend service (ví dụ AI service)
-cd ..\..\ai-service
-.\mvnw.cmd test
+cd ..\..\backend\ai-service
+mvn verify
 ```
 
 Các integration test backend dùng Testcontainers, vì vậy Docker cần đang chạy.
@@ -117,18 +120,17 @@ Các integration test backend dùng Testcontainers, vì vậy Docker cần đang
 Các model chỉ được dùng để cung cấp **wellness insights**. Chúng không phải thiết bị y tế, không chẩn đoán bệnh và không được dùng để ra quyết định điều trị.
 
 - Stress model được xây dựng từ PMData; v3 chọn Random Forest sau đánh giá leave-one-participant-out trên 1.680 mẫu/16 người tham gia.
-- Ba mô hình LifeSnaps dự báo chỉ số ngày kế tiếp (ngủ, bước chân, nhịp tim nghỉ), đánh giá trên người tham gia chưa từng thấy.
-- Tài liệu RAG, safety workflow, conversation retention và metric mô hình nằm trong [`ai-service/docs`](./ai-service/docs/).
-- Pipeline tái huấn luyện, nguồn dữ liệu và báo cáo metric nằm trong [`ml-training`](./ml-training/README.md).
+- Tài liệu RAG, safety workflow, conversation retention và metric mô hình nằm trong [`backend/ai-service/docs`](backend/ai-service/docs).
+- Pipeline tái huấn luyện, nguồn dữ liệu và báo cáo metric nằm trong [`ai-ml/ml-training`](ai-ml/ml-training/README.md).
 
 ## Tài liệu thiết kế
 
-- [Phạm vi sản phẩm và các điều không làm](./BUSINESS_SCOPE.md)
-- [Quyền riêng tư: export và xóa vĩnh viễn dữ liệu](./PRIVACY_DATA_RIGHTS.md)
-- [Kiến trúc frontend](./mindcare-frontend/web-app/ARCHITECTURE.md)
-- [RAG architecture](./ai-service/docs/RAG-ARCHITECTURE.md)
-- [Crisis safety workflow](./ai-service/docs/CRISIS-SAFETY-WORKFLOW.md)
-- [Hướng dẫn infrastructure và demo data](./infrastructure/README.md)
+- [Phạm vi sản phẩm và các điều không làm](docs/BUSINESS_SCOPE.md)
+- [Quyền riêng tư: export và xóa vĩnh viễn dữ liệu](docs/PRIVACY_DATA_RIGHTS.md)
+- [Kiến trúc frontend](frontend/web-app/ARCHITECTURE.md)
+- [RAG architecture](backend/ai-service/docs/RAG-ARCHITECTURE.md)
+- [Crisis safety workflow](backend/ai-service/docs/CRISIS-SAFETY-WORKFLOW.md)
+- [Hướng dẫn infrastructure và demo data](infrastructure/README.md)
 
 ## Lộ trình có ý nghĩa
 

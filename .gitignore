@@ -1,7 +1,7 @@
 # Java/Spring Boot
 target/
 *.jar
-!mobile-app/android/gradle/wrapper/gradle-wrapper.jar
+!mobile/mobile-app/android/gradle/wrapper/gradle-wrapper.jar
 *.war
 .mvn/wrapper/maven-wrapper.jar
 
@@ -14,10 +14,10 @@ uploads/
 
 # Raw datasets and generated ML artifacts (kept local only)
 training/
-ml-training/data/
-ml-training/models/
-ml-training/reports/
-ml-training/.venv/
+ai-ml/ml-training/data/
+ai-ml/ml-training/models/
+ai-ml/ml-training/reports/
+ai-ml/ml-training/.venv/
 __pycache__/
 *.py[cod]
 

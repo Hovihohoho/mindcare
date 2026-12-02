@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="860" viewBox="0 0 1600 860">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <style>text{font-family:Arial,Helvetica,sans-serif;fill:#172033}.title{font-size:25px;font-weight:700}.heading{font-size:22px;font-weight:700}.label{font-size:18px;font-weight:700}.sub{font-size:16px}.tiny{font-size:14px}.box{stroke:#334155;stroke-width:2.4}.flow{fill:none;stroke:#334155;stroke-width:2.5;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1600" height="860" fill="#ffffff"/>
+  <text x="800" y="38" text-anchor="middle" class="title">KIẾN TRÚC TRIỂN KHAI TỔNG THỂ HỆ THỐNG MINDCARE</text>
+  <text x="800" y="82" text-anchor="middle" class="heading">Ứng dụng khách</text>
+  <rect x="430" y="102" width="230" height="78" rx="9" fill="#e8f4ff" class="box"/>
+  <text x="545" y="133" text-anchor="middle" class="label">Web Client</text><text x="545" y="158" text-anchor="middle" class="sub">React + TypeScript</text>
+  <rect x="830" y="102" width="230" height="78" rx="9" fill="#e8f4ff" class="box"/>
+  <text x="945" y="133" text-anchor="middle" class="label">Mobile Client</text><text x="945" y="158" text-anchor="middle" class="sub">React Native + Expo</text>
+  <ellipse cx="745" cy="268" rx="185" ry="58" fill="#d9f5ff" class="box"/>
+  <text x="745" y="258" text-anchor="middle" class="label">API GATEWAY</text><text x="745" y="283" text-anchor="middle" class="sub">CORS, định tuyến, định danh JWT</text>
+  <path d="M545 180 L545 215 L650 215" class="flow"/><text x="498" y="208" class="tiny">HTTPS / REST</text>
+  <path d="M945 180 L945 215 L840 215" class="flow"/><text x="900" y="208" class="tiny">HTTPS / REST</text>
+  <!-- Docker Compose orchestrates local backend infrastructure only. -->
+  <rect x="15" y="328" width="1210" height="502" rx="20" fill="#f8fbff" fill-opacity="0.42" stroke="#2563eb" stroke-width="3" stroke-dasharray="11 7"/>
+  <text x="40" y="354" class="heading" fill="#1d4ed8">Docker Compose (môi trường phát triển)</text>
+  <rect x="290" y="375" width="935" height="170" rx="18" fill="#fbfffb" stroke="#334155" stroke-width="3"/>
+  <text x="757" y="410" text-anchor="middle" class="heading">Microservices</text><text x="320" y="436" class="tiny">REST đồng bộ / API nội bộ</text>
+  <rect x="335" y="440" width="220" height="78" rx="9" fill="#e9fae9" class="box"/>
+  <text x="445" y="470" text-anchor="middle" class="label">Auth Service</text><text x="445" y="494" text-anchor="middle" class="sub">Tài khoản, JWT, email, nhắc nhở</text>
+  <rect x="645" y="440" width="225" height="78" rx="9" fill="#e9fae9" class="box"/>
+  <text x="757" y="470" text-anchor="middle" class="label">Emotion Service</text><text x="757" y="494" text-anchor="middle" class="sub">Nhật ký, assessment, health, risk</text>
+  <rect x="960" y="440" width="225" height="78" rx="9" fill="#e9fae9" class="box"/>
+  <text x="1072" y="470" text-anchor="middle" class="label">AI Service</text><text x="1072" y="494" text-anchor="middle" class="sub">RAG, chat, tri thức, ONNX wellness</text>
+  <path d="M745 326 L745 420 L445 420 L445 440" class="flow"/><path d="M745 326 L745 440" class="flow"/><path d="M745 326 L745 420 L1072 420 L1072 440" class="flow"/>
+  <text x="145" y="390" text-anchor="middle" class="heading">Tích hợp email</text>
+  <rect x="28" y="420" width="235" height="78" rx="9" fill="#fff1dc" class="box"/>
+  <text x="145" y="450" text-anchor="middle" class="label">SMTP / Mailpit</text><text x="145" y="475" text-anchor="middle" class="sub">Gửi email xác minh</text><path d="M263 459 L335 459" class="flow"/>
+  <text x="1390" y="390" text-anchor="middle" class="heading">Dịch vụ AI</text>
+  <rect x="1265" y="420" width="250" height="78" rx="9" fill="#fff1dc" class="box"/>
+  <text x="1390" y="450" text-anchor="middle" class="label">Gemini API</text><text x="1390" y="475" text-anchor="middle" class="sub">LLM / Embedding bên ngoài</text>
+  <rect x="1265" y="535" width="250" height="78" rx="9" fill="#fff1dc" class="box"/>
+  <text x="1390" y="565" text-anchor="middle" class="label">ONNX Runtime</text><text x="1390" y="590" text-anchor="middle" class="sub">Mô hình wellness cục bộ</text>
+  <path d="M1185 459 L1265 459" class="flow"/><path d="M1185 496 L1225 496 L1225 574 L1265 574" class="flow"/>
+  <rect x="300" y="650" width="900" height="158" rx="18" fill="#fafafa" stroke="#334155" stroke-width="3"/>
+  <text x="750" y="687" text-anchor="middle" class="heading">PostgreSQL</text>
+  <g fill="#edf2f7" stroke="#334155" stroke-width="2.4"><ellipse cx="445" cy="728" rx="74" ry="18"/><rect x="371" y="728" width="148" height="44"/><ellipse cx="445" cy="772" rx="74" ry="18"/><ellipse cx="757" cy="728" rx="74" ry="18"/><rect x="683" y="728" width="148" height="44"/><ellipse cx="757" cy="772" rx="74" ry="18"/><ellipse cx="1072" cy="728" rx="74" ry="18"/><rect x="998" y="728" width="148" height="44"/><ellipse cx="1072" cy="772" rx="74" ry="18"/></g>
+  <text x="445" y="754" text-anchor="middle" class="label">Auth schema</text><text x="757" y="754" text-anchor="middle" class="label">Emotion schema</text><text x="1072" y="746" text-anchor="middle" class="label">AI schema</text><text x="1072" y="766" text-anchor="middle" class="tiny">+ pgvector</text>
+  <path d="M445 518 L445 708" class="flow"/><path d="M757 518 L757 708" class="flow"/><path d="M1072 518 L1072 708" class="flow"/>
+</svg>

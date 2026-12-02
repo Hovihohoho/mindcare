@@ -2,7 +2,7 @@ name: MindCare checks
 on:
   pull_request:
   push:
-    branches: [main, master, develop]
+    branches: [main, master, develop, viet]
 permissions:
   contents: read
 concurrency:
@@ -20,23 +20,23 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
           cache: maven
       - name: Require Docker for persistence integration tests
         run: docker info
       - name: Test and package
-        run: mvn -B -ntp -f '${{ matrix.service }}/pom.xml' verify
+        run: mvn -B -ntp -f 'backend/${{ matrix.service }}/pom.xml' verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tests-${{ matrix.service }}
-          path: ${{ matrix.service }}/target/surefire-reports/
+          path: backend/${{ matrix.service }}/target/surefire-reports/
   clients:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        project: [mindcare-frontend/web-app, mobile-app, ui_mobile_test]
+        project: [frontend/web-app, mobile/mobile-app]
     defaults:
       run:
         working-directory: ${{ matrix.project }}
@@ -49,10 +49,36 @@ jobs:
           cache-dependency-path: ${{ matrix.project }}/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
+      - name: Notification regression harness
+        run: node scripts/notification-check.cjs
+        if: matrix.project == 'mobile/mobile-app'
       - run: npm run build
-        if: matrix.project == 'mindcare-frontend/web-app'
+        if: matrix.project == 'frontend/web-app'
       - run: npx expo export --platform web
-        if: matrix.project == 'mobile-app'
+        if: matrix.project == 'mobile/mobile-app'
         env:
           CI: '1'
           EXPO_NO_TELEMETRY: '1'
+          EXPO_PUBLIC_API_URL: https://api.mindcare.invalid
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: evaluation
+            install: python -m pip --version
+            test: python -B -m unittest discover -s backend/ai-service/evaluation -p test_evaluation.py
+          - suite: sleep
+            install: python -m pip install -r backend/sleep-service/requirements-dev.txt -r backend/sleep-service/requirements-model.txt
+            test: python -B -m pytest -p no:cacheprovider backend/sleep-service/test_app.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install test dependencies
+        run: ${{ matrix.install }}
+      - name: Run Python unit tests
+        run: ${{ matrix.test }}
