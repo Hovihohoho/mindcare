@@ -1,17 +1,15 @@
-import { Activity, Clock3 } from "lucide-react";
+import { Activity } from "lucide-react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/shared";
 import { adminApi } from "../api/admin.api";
+import { AdminAuditEntries } from "./AdminAuditEntries";
+import { AdminPagination } from "./AdminPagination";
+import { ADMIN_PAGE_SIZE } from "../lib/pagination";
 
 interface AdminActivitySectionProps {
-  targetType: "USER" | "ASSESSMENT" | "AI_DOCUMENT" | "NOTIFICATION";
+  targetType?: "USER" | "ASSESSMENT" | "AI_DOCUMENT" | "NOTIFICATION";
   description: string;
-}
-
-function formatTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Thời gian không xác định";
-  return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 function loadErrorMessage(error: unknown) {
@@ -21,10 +19,12 @@ function loadErrorMessage(error: unknown) {
 }
 
 export function AdminActivitySection({ targetType, description }: AdminActivitySectionProps) {
+  const [page, setPage] = useState(0);
   const logs = useQuery({
-    queryKey: ["admin-audit", targetType],
-    queryFn: () => adminApi.audit(0, targetType),
+    queryKey: ["admin-audit", targetType ?? "ALL", page, ADMIN_PAGE_SIZE],
+    queryFn: () => adminApi.audit(page, targetType),
   });
+  const entries = logs.data?.content.filter((log) => !targetType || log.targetType === targetType) ?? [];
 
   return (
     <Card className="p-5 sm:p-6">
@@ -40,23 +40,8 @@ export function AdminActivitySection({ targetType, description }: AdminActivityS
         <p className="py-5 text-sm text-slate-400">Đang tải nhật ký…</p>
       ) : logs.isError ? (
         <p className="py-5 text-sm text-slate-500">{loadErrorMessage(logs.error)}</p>
-      ) : logs.data?.content.length ? (
-        <div className="divide-y divide-slate-100">
-          {logs.data.content.slice(0, 6).map((log) => (
-            <article className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5" key={log.id}>
-              <div className="min-w-0">
-                <p className="break-words text-sm font-semibold text-slate-800">{log.action.replaceAll("_", " ")}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {log.adminEmail || "Quản trị viên"}{log.targetId ? ` · Mã nội dung: ${log.targetId}` : ""}
-                </p>
-                {log.detail && <p className="mt-1 break-words text-xs leading-5 text-slate-500">{log.detail}</p>}
-              </div>
-              <time className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
-                <Clock3 className="size-3.5" /> {formatTime(log.createdAt)}
-              </time>
-            </article>
-          ))}
-        </div>
+      ) : entries.length ? (
+        <AdminAuditEntries logs={entries} />
       ) : (
         <div className="py-7 text-center">
           <Activity className="mx-auto size-5 text-slate-300" />
@@ -64,6 +49,7 @@ export function AdminActivitySection({ targetType, description }: AdminActivityS
           <p className="mt-1 text-xs text-slate-400">Các thay đổi của nội dung sẽ được ghi lại tại đây.</p>
         </div>
       )}
+      <AdminPagination label="nhật ký cập nhật" page={page} totalPages={logs.data?.totalPages ?? page + 1} disabled={logs.isFetching} onPageChange={setPage} />
     </Card>
   );
 }

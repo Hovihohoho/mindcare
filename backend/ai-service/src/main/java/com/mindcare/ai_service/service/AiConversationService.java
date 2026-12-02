@@ -36,7 +36,7 @@ public class AiConversationService {
         saveMessage(conversation.getId(), "user", request.question(), null, "NONE");
 
         RagChatResponse generated = ragChatService.chat(new RagChatRequest(
-                request.question(), request.topK(), history, conversation.getId()));
+                request.question(), request.topK(), history, conversation.getId(), request.requestId(), request.assessmentContext()));
         saveMessage(
                 conversation.getId(),
                 "assistant",

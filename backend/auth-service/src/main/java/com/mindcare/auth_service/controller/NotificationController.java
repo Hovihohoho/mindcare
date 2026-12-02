@@ -69,7 +69,10 @@ public class NotificationController {
         users.forEach(user -> publish(repository.save(Notification.create(
                 user.getId(), null, "ANNOUNCEMENT", request.title(), request.content(), request.actionUrl()))));
         auditService.record(auth.getName(), "BROADCAST_NOTIFICATION", "NOTIFICATION", null,
-                request.title() + " (" + users.size() + " users)");
+                request.title() + " (" + users.size() + " users)",
+                "Thông báo / " + request.title(), "Chưa gửi",
+                "Đã gửi đến " + users.size() + " người dùng\n" + request.content()
+                        + (request.actionUrl() == null ? "" : "\n" + request.actionUrl()));
         return ApiResponse.success("Đã gửi thông báo", users.size());
     }
 

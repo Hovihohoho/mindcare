@@ -6,6 +6,7 @@ import { carePlanService, type CarePlan } from '@/features/care-plan/care-plan.s
 import type { HealthMetricSyncItem, HealthTrendPoint } from '@/features/health/health.types';
 import { stressApi } from '@/features/stress/stress.api';
 import type { StoredStressPredictionDetail } from '@/features/stress/stress.types';
+import { progressRange } from './progress-data';
 
 export type ProgressData = {
   currentCheckIns: number;
@@ -24,9 +25,7 @@ export type ProgressData = {
 const metrics: HealthMetricSyncItem['metricType'][] = ['STEP_COUNT', 'SLEEP_SESSION', 'EXERCISE_SESSION'];
 
 function range(daysAgo: number, length: number) {
-  const to = new Date(); to.setDate(to.getDate() - daysAgo);
-  const from = new Date(to); from.setDate(from.getDate() - length);
-  return { from: from.toISOString(), to: to.toISOString() };
+  return progressRange(length, daysAgo);
 }
 
 async function optionalPlans(token: string) {

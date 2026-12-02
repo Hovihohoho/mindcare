@@ -15,6 +15,16 @@ public class AdminAuditLog {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "admin_user_id")
     private User admin;
+    @Column(name = "admin_name")
+    private String adminName;
+    @Column(name = "admin_email")
+    private String adminEmail;
+    @Column(name = "target_label", columnDefinition = "TEXT")
+    private String targetLabel;
+    @Column(name = "before_value", columnDefinition = "TEXT")
+    private String beforeValue;
+    @Column(name = "after_value", columnDefinition = "TEXT")
+    private String afterValue;
     private String action;
     @Column(name = "target_type")
     private String targetType;

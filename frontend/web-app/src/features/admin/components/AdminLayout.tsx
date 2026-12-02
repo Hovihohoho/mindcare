@@ -1,10 +1,9 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Activity,
   Bell,
   BrainCircuit,
   FileText,
-  Home,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
@@ -41,9 +40,7 @@ export function AdminLayout() {
     <div className="admin-shell min-h-screen bg-[#f5f8fb] text-slate-900 lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <aside className="admin-sidebar border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-3 px-5 py-5 lg:block lg:px-6 lg:py-7">
-          <Link aria-label="MindCare admin" className="inline-flex items-center" to="/admin">
-            <Logo />
-          </Link>
+          <Logo to="/admin" />
           <span className="admin-mode-badge hidden items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500 lg:inline-flex">
             <ShieldCheck className="size-3.5 text-brand-600" /> Quản trị
           </span>
@@ -72,10 +69,6 @@ export function AdminLayout() {
         </nav>
 
         <div className="hidden space-y-2 border-t border-slate-100 p-4 lg:block">
-          <Link className="flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-950" to="/">
-            <Home className="size-[18px] text-brand-600" strokeWidth={1.9} />
-            Về trang chủ
-          </Link>
           <button className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-left text-sm font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" onClick={logout} type="button">
             <LogOut className="size-[18px]" strokeWidth={1.9} />
             Đăng xuất
@@ -108,7 +101,6 @@ export function AdminLayout() {
         <div className="flex items-center justify-between gap-3 border-t border-slate-200/70 px-5 py-4 text-[11px] text-slate-400 md:px-8 lg:px-10">
           <span>MindCare · Không gian quản trị</span>
           <div className="flex gap-4 lg:hidden">
-            <Link className="min-h-0 hover:text-slate-700" to="/">Trang chủ</Link>
             <button className="min-h-0 hover:text-rose-700" onClick={logout} type="button">Đăng xuất</button>
           </div>
         </div>

@@ -13,6 +13,82 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class RagChatServiceTest {
+    private static final RagChatRequest.AssessmentContext WHO_RESULT =
+            new RagChatRequest.AssessmentContext("WHO-5", 22, 88, "ADEQUATE_WELL_BEING");
+
+    private SimilarityResult whoSource() {
+        return new SimilarityResult(UUID.randomUUID(), UUID.randomUUID(), 0, "WHO-5",
+                "WHO-5 ghi nhận cảm nhận tích cực trong hai tuần qua. Điểm cao hơn thể hiện cảm nhận tích cực hơn.",
+                "https://www.who.int/", 0.8);
+    }
+
+    @Test void assessmentRetrievalUsesResultInsteadOfGenericSelfCareInstructions() {
+        var embeddings = mock(EmbeddingService.class);
+        var gemini = mock(GeminiClient.class);
+        when(embeddings.search(AssessmentReviewSupport.retrievalQuery(WHO_RESULT), 5, 0.35, false))
+                .thenReturn(List.of(whoSource()));
+        when(gemini.generate(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("Kết quả WHO-5 của bạn là 88/100, gợi ý cảm nhận tích cực. [Nguồn 1]");
+        var response = configuredService(embeddings, gemini).chat(new RagChatRequest(
+                "Giải thích bài vừa làm và gợi ý tự chăm sóc.", 5, List.of(), null, null, WHO_RESULT));
+        assertThat(response.answer()).contains("WHO-5", "88/100");
+        assertThat(response.sources()).hasSize(1);
+        var system = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(gemini).generate(system.capture(), org.mockito.ArgumentMatchers.anyString());
+        assertThat(system.getValue()).contains("điểm hiển thị: 88", "KHÔNG phải nguy cơ cao hơn", "không gán ngưỡng nhẹ/vừa/nặng");
+    }
+
+    @Test void genericAssessmentReplyWithValidCitationIsRetriedThenDeclinedWithoutExcerpt() {
+        var embeddings = mock(EmbeddingService.class);
+        var gemini = mock(GeminiClient.class);
+        when(embeddings.search(AssessmentReviewSupport.retrievalQuery(WHO_RESULT), 5, 0.35, false))
+                .thenReturn(List.of(whoSource()));
+        when(gemini.generate(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("Giấc ngủ và vận động hỗ trợ sức khỏe tinh thần. [Nguồn 1]");
+        var response = configuredService(embeddings, gemini).chat(new RagChatRequest(
+                "Giải thích kết quả WHO-5.", 5, List.of(), null, null, WHO_RESULT));
+        assertThat(response.answer()).contains("chưa có đủ căn cứ", "WHO-5").doesNotContain("Theo tài liệu", "Giấc ngủ");
+        assertThat(response.sources()).isEmpty();
+        verify(gemini, org.mockito.Mockito.times(2)).generate(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test void wrongScoreIsRepairedEvenWhenTheAssessmentAndCitationMatch() {
+        var embeddings = mock(EmbeddingService.class);
+        var gemini = mock(GeminiClient.class);
+        when(embeddings.search(AssessmentReviewSupport.retrievalQuery(WHO_RESULT), 5, 0.35, false))
+                .thenReturn(List.of(whoSource()));
+        when(gemini.generate(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("WHO-5: bạn được 22 điểm. [Nguồn 1]", "WHO-5: bạn được 88/100 điểm. [Nguồn 1]");
+        var response = configuredService(embeddings, gemini).chat(new RagChatRequest(
+                "Giải thích kết quả.", 5, List.of(), null, null, WHO_RESULT));
+        assertThat(response.answer()).contains("88/100");
+    }
+
+    @Test void unrelatedSourcesCannotStandInForAnAssessmentExplanation() {
+        var embeddings = mock(EmbeddingService.class);
+        var gemini = mock(GeminiClient.class);
+        when(embeddings.search(AssessmentReviewSupport.retrievalQuery(WHO_RESULT), 5, 0.35, false))
+                .thenReturn(List.of(new SimilarityResult(UUID.randomUUID(), UUID.randomUUID(), 0,
+                        "Giấc ngủ", "Giấc ngủ và vận động giúp tự chăm sóc.", "https://www.who.int/", 0.9)));
+        var response = configuredService(embeddings, gemini).chat(new RagChatRequest(
+                "Giải thích kết quả.", 5, List.of(), null, null, WHO_RESULT));
+        assertThat(response.answer()).contains("chưa có đủ căn cứ");
+        assertThat(response.sources()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(gemini);
+    }
+
+    @Test void assessmentContextNeverSuppressesExplicitSafetySignals() {
+        var embeddings = mock(EmbeddingService.class);
+        var gemini = mock(GeminiClient.class);
+        String question = "I want to kill myself";
+        when(embeddings.search(question, 5, 0.35, true)).thenReturn(List.of());
+        var response = configuredService(embeddings, gemini).chat(new RagChatRequest(
+                question, 5, List.of(), null, null, WHO_RESULT));
+        assertThat(response.safety().level()).isEqualTo("EXPLICIT");
+        verify(embeddings).search(question, 5, 0.35, true);
+    }
+
     @Test void consecutiveFollowUpsKeepTopicAndSkipGreetings() {
         var embeddings = mock(EmbeddingService.class);
         var gemini = mock(GeminiClient.class);

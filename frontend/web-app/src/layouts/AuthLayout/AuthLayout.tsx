@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useCurrentUser } from "@/features/auth";
+import { loginDestination } from "@/features/auth/lib/loginDestination";
 import { Loading, Logo } from "@/shared";
 import { tokenStorage } from "@/shared/lib/storage";
 
@@ -12,7 +13,7 @@ export function AuthLayout() {
   }
 
   if (currentUser.data) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={loginDestination(currentUser.data.role)} replace />;
   }
 
   return (

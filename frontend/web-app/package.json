@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json --pretty false && tsc --noEmit -p tsconfig.node.json --pretty false",
     "lint": "eslint .",
     "test:progress": "node scripts/check-progress.mjs",
+    "test:assessment-result": "node scripts/check-assessment-result.mjs",
+    "test:admin-pagination": "node scripts/check-admin-pagination.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

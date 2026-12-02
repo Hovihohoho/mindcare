@@ -31,6 +31,20 @@ export async function askMindCare(question: string, history: Array<{ role: "user
   return data.data;
 }
 
+export interface AssessmentReviewContext {
+  code: string;
+  totalScore: number;
+  normalizedScore?: number | null;
+  interpretationLevel: string;
+}
+
+export async function askAssessmentReview(question: string, assessmentContext: AssessmentReviewContext): Promise<RagResponse> {
+  const { data } = await httpClient.post<ApiResponse<RagResponse>>("/api/ai/chat", {
+    question, assessmentContext, topK: 5, requestId: crypto.randomUUID(),
+  }, { timeout: 120_000 });
+  return data.data;
+}
+
 export async function listConversations() {
   const { data } = await httpClient.get<ApiResponse<ConversationSummary[]>>("/api/ai/chat/conversations");
   return data.data;

@@ -24,8 +24,19 @@ public class AuditService {
     private final UserRepository userRepository;
 
     public void record(String adminEmail, String action, String targetType, String targetId, String detail) {
+        record(adminEmail, action, targetType, targetId, detail, null, null, null);
+    }
+
+    public void record(String adminEmail, String action, String targetType, String targetId, String detail,
+                       String targetLabel, String beforeValue, String afterValue) {
         AdminAuditLog log = new AdminAuditLog();
-        log.setAdmin(userRepository.findByEmail(adminEmail).orElse(null));
+        var admin = userRepository.findByEmail(adminEmail).orElse(null);
+        log.setAdmin(admin);
+        log.setAdminName(admin == null ? null : admin.getFullName());
+        log.setAdminEmail(adminEmail);
+        log.setTargetLabel(targetLabel);
+        log.setBeforeValue(beforeValue);
+        log.setAfterValue(afterValue);
         log.setAction(action);
         log.setTargetType(targetType);
         log.setTargetId(targetId);
@@ -33,10 +44,11 @@ public class AuditService {
         repository.save(log);
     }
 
-    public void recordAdminAction(String adminEmail, String action, String targetType, String targetId, String detail) {
+    public void recordAdminAction(String adminEmail, String action, String targetType, String targetId, String detail,
+                                  String targetLabel, String beforeValue, String afterValue) {
         if (!ADMIN_RECORDED_ACTIONS.getOrDefault(targetType, Set.of()).contains(action)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported admin audit action");
         }
-        record(adminEmail, action, targetType, targetId, detail);
+        record(adminEmail, action, targetType, targetId, detail, targetLabel, beforeValue, afterValue);
     }
 }

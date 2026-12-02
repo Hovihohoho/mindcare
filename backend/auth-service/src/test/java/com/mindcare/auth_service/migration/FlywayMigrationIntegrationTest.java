@@ -24,7 +24,7 @@ class FlywayMigrationIntegrationTest extends AbstractPostgreSqlIntegrationTest {
                         + "WHERE table_schema = 'auth_schema' AND table_type = 'BASE TABLE'",
                 String.class);
 
-        assertThat(version).isEqualTo("17");
+        assertThat(version).isEqualTo("19");
         assertThat(tables).contains(
                 "users", "user_sessions", "notifications", "bookmarks",
                 "reminder_preferences", "push_devices", "expo_push_receipts", "account_deletion_jobs", "notification_delivery_jobs");
@@ -32,6 +32,10 @@ class FlywayMigrationIntegrationTest extends AbstractPostgreSqlIntegrationTest {
                 "SELECT column_name FROM information_schema.columns WHERE table_schema='auth_schema' AND table_name='user_sessions'",
                 String.class);
         assertThat(sessionColumns).contains("refresh_token_hash", "refresh_expires_at");
+        List<String> auditColumns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema='auth_schema' AND table_name='admin_audit_logs'",
+                String.class);
+        assertThat(auditColumns).contains("admin_name", "admin_email", "target_label", "before_value", "after_value");
     }
 
     @Test

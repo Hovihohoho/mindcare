@@ -18,6 +18,30 @@
 8. Phản hồi bao gồm metadata an toàn có cấu trúc (`NONE`, `CHECK_IN`, `EXPLICIT`, `IMMINENT`) để client
    có thể hiển thị câu hỏi kiểm tra an toàn tất định và các hành động khẩn cấp, độc lập với văn bản được sinh ra.
 
+## Diễn giải kết quả đánh giá
+
+`POST /api/ai/chat` nhận thêm trường tùy chọn `assessmentContext`; các client chat hiện có tiếp tục hoạt động khi không gửi trường này:
+
+```json
+{
+  "code": "WHO-5",
+  "totalScore": 22,
+  "normalizedScore": 88,
+  "interpretationLevel": "ADEQUATE_WELL_BEING"
+}
+```
+
+- Hỗ trợ WHO-5, PHQ-9, GAD-7 và PSS-10; kiểm tra khoảng điểm và phép quy đổi WHO-5. Đây là dữ liệu kết quả client báo lại, không phải nguồn y khoa hay kết quả được AI tự chấm.
+- Client gửi cả điểm và diễn giải trong câu hỏi để lịch sử hội thoại giữ được ngữ cảnh. Service chuyển tiếp `assessmentContext` khi ghép lịch sử và tính nó vào fingerprint chống xử lý trùng.
+- Truy xuất tập trung vào bài và điểm; nguồn dùng để diễn giải phải nhắc đúng bài. Prompt yêu cầu giải thích ý nghĩa trước, rồi tối đa hai bước tiếp theo. Không suy đoán câu trả lời từng câu, triệu chứng, nguyên nhân hay diễn biến từ một tổng điểm.
+- WHO-5 có chiều điểm tích cực; PSS-10 không được gán ngưỡng bệnh nhẹ/vừa/nặng. Frontend dùng phân loại đã lưu, không thay chính sách chấm điểm.
+- Câu trả lời phải nhắc đúng bài và điểm hiển thị, bên cạnh kiểm tra citation. Nếu thiếu, thử sửa một lần rồi báo chưa đủ căn cứ; không thay bằng trích đoạn tự chăm sóc chung. Kiểm tra tên bài/điểm/citation là cổng cơ bản, không chứng minh toàn bộ nội dung đã đúng về ngữ nghĩa.
+- Tín hiệu an toàn trong tin nhắn vẫn được ưu tiên hơn diễn giải bài. Frontend chặn nhận xét AI khi kết quả có tín hiệu rủi ro hoặc chưa kiểm tra được cảnh báo.
+
+Đối chiếu diễn giải: [WHO-5, WHO](https://www.who.int/publications/m/item/WHO-UCN-MSD-MHE-2024.01) và [giới hạn thang PSS, Carnegie Mellon University](https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/index.html).
+
+Kiểm thử frontend: `npm run test:assessment-result`. Kiểm thử backend: `RagChatServiceTest`, `AssessmentContextTest`, `AiConversationServiceTest` và bộ định tuyến an toàn hiện có. Các kiểm thử dùng mô hình giả lập; cần đánh giá trực tiếp riêng để kết luận chất lượng Gemini và kho nguồn đang triển khai.
+
 ## Lý do chọn thiết kế này
 
 - Truy xuất theo chunk tăng độ bao phủ (recall) cho các câu hỏi hẹp và giữ kích thước prompt trong giới hạn.

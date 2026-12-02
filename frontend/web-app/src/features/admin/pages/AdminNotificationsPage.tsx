@@ -13,6 +13,8 @@ export function AdminNotificationsPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (sending) return;
+    if (!window.confirm(`Gửi thông báo “${String(data.get("title"))}” tới tất cả tài khoản đang hoạt động?\n\n${String(data.get("content"))}`)) return;
     setSending(true);
     setMessage(null);
     try {

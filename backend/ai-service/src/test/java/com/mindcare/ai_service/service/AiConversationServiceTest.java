@@ -61,6 +61,23 @@ class AiConversationServiceTest {
     }
 
     @Test
+    void assessmentContextSurvivesConversationHistoryAssembly() {
+        UUID userId = UUID.randomUUID();
+        UUID conversationId = UUID.randomUUID();
+        AiConversation conversation = new AiConversation();
+        conversation.setId(conversationId);
+        when(conversations.findByIdAndUserId(conversationId, userId)).thenReturn(Optional.of(conversation));
+        when(messages.findTop6ByConversationIdOrderByCreatedAtDescIdDesc(conversationId)).thenReturn(List.of());
+        when(ragChatService.chat(any())).thenReturn(new RagChatResponse("Result", List.of()));
+        var context = new RagChatRequest.AssessmentContext("WHO-5", 22, 88, "ADEQUATE_WELL_BEING");
+        service.chat(userId, new RagChatRequest("Giải thích WHO-5: 88/100", 5, List.of(), conversationId, null, context));
+        var forwarded = org.mockito.ArgumentCaptor.forClass(RagChatRequest.class);
+        verify(ragChatService).chat(forwarded.capture());
+        assertThat(forwarded.getValue().assessmentContext()).isEqualTo(context);
+        assertThat(forwarded.getValue().conversationId()).isEqualTo(conversationId);
+    }
+
+    @Test
     void anotherUsersConversationIsReportedAsNotFound() {
         UUID userId = UUID.randomUUID();
         UUID conversationId = UUID.randomUUID();

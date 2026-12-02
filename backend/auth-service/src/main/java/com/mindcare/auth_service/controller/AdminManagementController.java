@@ -64,21 +64,24 @@ public class AdminManagementController {
     }
 
     @PatchMapping("/users/{id}/active")
+    @Transactional
     public ApiResponse<UserSummary> active(Authentication auth, @PathVariable UUID id,
                                             @RequestBody ActiveRequest request) {
         User user = find(id);
         if (user.getEmail().equalsIgnoreCase(auth.getName()) && !request.active()) {
             throw new RuntimeException("Admin không thể tự khóa tài khoản đang sử dụng");
         }
+        String before = activeLabel(user);
         user.setIsActive(request.active());
         User saved = userRepository.save(user);
         if (!request.active()) accountService.revokeAllSessions(id);
         auditService.record(auth.getName(), request.active() ? "UNLOCK_USER" : "LOCK_USER",
-                "USER", id.toString(), null);
+                "USER", id.toString(), null, userLabel(user) + " / Trạng thái", before, activeLabel(saved));
         return ApiResponse.success("Đã cập nhật trạng thái", UserSummary.from(saved));
     }
 
     @PatchMapping("/users/{id}/role")
+    @Transactional
     public ApiResponse<UserSummary> role(Authentication auth, @PathVariable UUID id,
                                           @RequestBody RoleRequest request) {
         if (!"ROLE_USER".equals(request.role()) && !"ROLE_ADMIN".equals(request.role())) {
@@ -90,10 +93,12 @@ public class AdminManagementController {
         if (user.getEmail().equalsIgnoreCase(auth.getName()) && !"ROLE_ADMIN".equals(request.role())) {
             throw new RuntimeException("Admin không thể tự hạ quyền tài khoản đang sử dụng");
         }
+        String before = roleLabel(user);
         user.setRole(role);
         User saved = userRepository.save(user);
         accountService.revokeAllSessions(id);
-        auditService.record(auth.getName(), "CHANGE_ROLE", "USER", id.toString(), request.role());
+        auditService.record(auth.getName(), "CHANGE_ROLE", "USER", id.toString(), request.role(),
+                userLabel(user) + " / Vai trò", before, roleLabel(saved));
         return ApiResponse.success("Đã cập nhật vai trò", UserSummary.from(saved));
     }
 
@@ -105,7 +110,8 @@ public class AdminManagementController {
             throw new RuntimeException("Admin không thể tự xóa tài khoản đang sử dụng");
         }
         String detail = user.getEmail() + " (" + user.getRole().getName() + ")";
-        auditService.record(auth.getName(), "DELETE_USER", "USER", id.toString(), detail);
+        auditService.record(auth.getName(), "DELETE_USER", "USER", id.toString(), detail,
+                userLabel(user), roleLabel(user) + " · " + activeLabel(user), "Đã xóa tài khoản");
         userRepository.delete(user);
         userRepository.flush();
         return ApiResponse.success("Đã xóa người dùng", null);
@@ -114,17 +120,20 @@ public class AdminManagementController {
     @GetMapping("/audit-logs")
     @Transactional(readOnly = true)
     public ApiResponse<Page<AuditResponse>> auditLogs(
+            @RequestParam(required = false) String targetType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "30") int size) {
-        return ApiResponse.success("Nhật ký quản trị",
-                auditRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(
-                        Math.max(page, 0), Math.min(Math.max(size, 1), 100))).map(AuditResponse::from));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        Page<AdminAuditLog> logs = targetType == null || targetType.isBlank()
+                ? auditRepository.findAllByOrderByCreatedAtDesc(pageable)
+                : auditRepository.findByTargetTypeOrderByCreatedAtDesc(targetType, pageable);
+        return ApiResponse.success("Nhật ký quản trị", logs.map(AuditResponse::from));
     }
 
     @PostMapping("/audit-logs")
     public ApiResponse<Void> recordAdminAction(Authentication auth, @Valid @RequestBody AuditRequest request) {
         auditService.recordAdminAction(auth.getName(), request.action(), request.targetType(),
-                request.targetId(), request.detail());
+                request.targetId(), request.detail(), request.targetLabel(), request.beforeValue(), request.afterValue());
         return ApiResponse.success("Đã ghi nhận hoạt động quản trị", null);
     }
 
@@ -134,17 +143,36 @@ public class AdminManagementController {
     }
 
     public record ActiveRequest(boolean active) {}
+    private static String userLabel(User user) {
+        return "Người dùng / " + user.getFullName() + " (" + user.getEmail() + ")";
+    }
+
+    private static String activeLabel(User user) {
+        return Boolean.TRUE.equals(user.getIsActive()) ? "Hoạt động" : "Đã khóa";
+    }
+
+    private static String roleLabel(User user) {
+        return "ROLE_ADMIN".equals(user.getRole().getName()) ? "Quản trị viên" : "Người sử dụng";
+    }
+
     public record RoleRequest(String role) {}
     public record AuditRequest(
             @NotBlank @Size(max = 80) String action,
             @NotBlank @Size(max = 30) String targetType,
             @NotBlank @Size(max = 120) String targetId,
-            @Size(max = 500) String detail) {}
-    public record AuditResponse(UUID id, String adminEmail, String action, String targetType,
-                                String targetId, String detail, OffsetDateTime createdAt) {
+            @Size(max = 500) String detail,
+            @Size(max = 1000) String targetLabel,
+            @Size(max = 10000) String beforeValue,
+            @Size(max = 10000) String afterValue) {}
+    public record AuditResponse(UUID id, String adminEmail, String adminName, String action, String targetType,
+                                String targetId, String detail, OffsetDateTime createdAt,
+                                String targetLabel, String beforeValue, String afterValue) {
         static AuditResponse from(AdminAuditLog log) {
-            return new AuditResponse(log.getId(), log.getAdmin() == null ? null : log.getAdmin().getEmail(),
-                    log.getAction(), log.getTargetType(), log.getTargetId(), log.getDetail(), log.getCreatedAt());
+            return new AuditResponse(log.getId(),
+                    log.getAdminEmail() != null ? log.getAdminEmail() : log.getAdmin() == null ? null : log.getAdmin().getEmail(),
+                    log.getAdminName() != null ? log.getAdminName() : log.getAdmin() == null ? null : log.getAdmin().getFullName(),
+                    log.getAction(), log.getTargetType(), log.getTargetId(), log.getDetail(), log.getCreatedAt(),
+                    log.getTargetLabel(), log.getBeforeValue(), log.getAfterValue());
         }
     }
 }

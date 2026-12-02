@@ -4,9 +4,12 @@ import { ExternalLink } from "lucide-react";
 import { Button, Card, EmptyState, getApiErrorMessage, Input, Loading, PageHeader } from "@/shared";
 import { adminApi } from "../api/admin.api";
 import { AdminActivitySection } from "../components/AdminActivitySection";
+import { AdminPagination } from "../components/AdminPagination";
+import { paginateItems } from "../lib/pagination";
 
 export function AdminAiDocumentsPage() {
   const [message, setMessage] = useState("");
+  const [page, setPage] = useState(0);
   const queryClient = useQueryClient();
   const docs = useQuery({
     queryKey: ["admin-ai-documents"],
@@ -16,6 +19,7 @@ export function AdminAiDocumentsPage() {
   const upload = useMutation({
     mutationFn: ({ file, title, sourceUrl }: { file: File; title?: string; sourceUrl: string }) => adminApi.uploadDocument(file, title, sourceUrl),
     onSuccess: () => {
+      setPage(0);
       setMessage("Đã tải tài liệu. Hãy kiểm tra nguồn rồi cho phép AI sử dụng.");
       void docs.refetch();
       void queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
@@ -23,7 +27,8 @@ export function AdminAiDocumentsPage() {
     onError: () => setMessage("Không thể tải tài liệu. Tệp phải là TXT, PDF hoặc DOCX và có đường dẫn HTTPS."),
   });
 
-  async function run(action: () => Promise<void>, success: string) {
+  async function run(action: () => Promise<void>, success: string, confirmation: string) {
+    if (!window.confirm(confirmation)) return;
     setMessage("");
     try {
       await action();
@@ -40,9 +45,12 @@ export function AdminAiDocumentsPage() {
     const data = new FormData(form);
     const file = data.get("file");
     if (!(file instanceof File) || !file.size) return setMessage("Vui lòng chọn tài liệu.");
+    if (upload.isPending) return;
+    if (!window.confirm(`Tải lên tài liệu “${String(data.get("title") || file.name)}”?\nTệp: ${file.name}\nNguồn: ${String(data.get("sourceUrl") || "")}`)) return;
     upload.mutate({ file, title: String(data.get("title") || "") || undefined, sourceUrl: String(data.get("sourceUrl") || "") }, { onSuccess: () => form.reset() });
   }
 
+  const documentPage = paginateItems(docs.data ?? [], page);
   if (docs.isLoading) return <Loading />;
   return <div className="space-y-7">
     <PageHeader title="Nguồn kiến thức của AI" description="Mỗi tài liệu cần có đường dẫn chứng minh. Hãy mở nguồn để kiểm tra trước khi cho phép AI sử dụng." />
@@ -57,7 +65,7 @@ export function AdminAiDocumentsPage() {
       </form>
     </Card>
     {!docs.data?.length && <EmptyState title="Chưa có tài liệu" />}
-    <div className="space-y-3">{docs.data?.map((doc) => {
+    <div className="space-y-3">{documentPage.items.map((doc) => {
       const approved = doc.reviewStatus === "APPROVED";
       const enabled = approved && doc.processingStatus === "READY" && doc.active;
       const statusLabel = enabled
@@ -85,20 +93,21 @@ export function AdminAiDocumentsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {enabled ? (
-              <Button onClick={() => { void run(() => adminApi.disableDocument(doc.id, doc.title), "Đã ngừng sử dụng tài liệu."); }} variant="outline">Ngừng sử dụng</Button>
+              <Button onClick={() => { void run(() => adminApi.disableDocument(doc.id, doc.title), "Đã ngừng sử dụng tài liệu.", `Ngừng cho phép AI sử dụng tài liệu “${doc.title}”?`); }} variant="outline">Ngừng sử dụng</Button>
             ) : (
               <Button
                 disabled={doc.processingStatus === "PROCESSING"}
-                onClick={() => { void run(() => adminApi.enableDocument(doc.id, doc.title), approved ? "Đã gửi yêu cầu lập chỉ mục lại." : "Đã xác nhận và cho phép AI sử dụng tài liệu."); }}
+                onClick={() => { void run(() => adminApi.enableDocument(doc.id, doc.title), approved ? "Đã gửi yêu cầu lập chỉ mục lại." : "Đã xác nhận và cho phép AI sử dụng tài liệu.", approved ? `Lập chỉ mục lại tài liệu “${doc.title}”?` : `Xác nhận đã kiểm tra nguồn và cho phép AI sử dụng tài liệu “${doc.title}”?`); }}
               >
                 {approved ? doc.processingStatus === "PROCESSING" ? "Đang lập chỉ mục…" : "Thử lập chỉ mục lại" : "Cho phép AI sử dụng"}
               </Button>
             )}
-            <Button onClick={() => { if (window.confirm(`Xóa tài liệu “${doc.title}”?`)) void run(() => adminApi.deleteDocument(doc.id, doc.title), "Đã xóa tài liệu."); }} variant="outline">Xóa</Button>
+            <Button onClick={() => { void run(() => adminApi.deleteDocument(doc.id, doc.title), "Đã xóa tài liệu.", `Xóa tài liệu “${doc.title}”?`); }} variant="outline">Xóa</Button>
           </div>
         </div>
       </Card>;
     })}</div>
+    <AdminPagination label="tài liệu AI" page={documentPage.page} totalPages={documentPage.totalPages} disabled={docs.isFetching} onPageChange={setPage} />
     <AdminActivitySection targetType="AI_DOCUMENT" description="Lịch sử tải lên, duyệt và xử lý tài liệu AI." />
   </div>;
 }

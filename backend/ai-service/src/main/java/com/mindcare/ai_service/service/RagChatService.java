@@ -54,7 +54,7 @@ public class RagChatService {
     private static final int MAX_CLARIFYING_QUESTION_CHARACTERS = 250;
 
     public RagChatResponse chat(RagChatRequest request) {
-        if (isConversational(request.question())) {
+        if (request.assessmentContext() == null && isConversational(request.question())) {
             return new RagChatResponse(conversationalReply(request.question()), List.of());
         }
         int topK = Math.min(request.topK() == null ? defaultTopK : request.topK(), maxTopK);
@@ -64,7 +64,9 @@ public class RagChatService {
         } catch (org.springframework.web.client.RestClientException | IllegalStateException unavailable) {
             // Safety routing must survive provider outages. Never return provider error bodies.
             return new RagChatResponse(
-                    fallback(riskLevel, "Mình chưa thể tra cứu nguồn tin cậy lúc này. Bạn có thể thử lại sau."),
+                    fallback(riskLevel, request.assessmentContext() == null
+                            ? "Mình chưa thể tra cứu nguồn tin cậy lúc này. Bạn có thể thử lại sau."
+                            : AssessmentReviewSupport.unavailable(request.assessmentContext())),
                     List.of(), safetyDirective(riskLevel));
         }
     }
@@ -72,10 +74,13 @@ public class RagChatService {
     private RagChatResponse groundedChat(RagChatRequest request, int topK,
                                          CrisisRiskDetector.RiskLevel riskLevel) {
         String conversation = formatHistory(request.history());
-        String retrievalQuery = retrievalQuery(request);
+        var assessment = riskLevel == CrisisRiskDetector.RiskLevel.NONE ? request.assessmentContext() : null;
+        String retrievalQuery = assessment == null ? retrievalQuery(request) : AssessmentReviewSupport.retrievalQuery(assessment);
         List<SimilarityResult> contexts = boundedContexts(embeddingService.search(
                         retrievalQuery, topK, threshold, riskLevel.requiresSafetyContext()).stream()
                 .filter(item -> item.sourceUrl() != null && item.sourceUrl().startsWith("https://"))
+                .filter(item -> assessment == null || AssessmentReviewSupport.mentionsAssessment(
+                        item.title() + "\n" + item.content(), assessment))
                 .toList(), topK);
         String contextText = contexts.isEmpty()
                 ? "Không có tài liệu phù hợp đã được kiểm chứng."
@@ -117,37 +122,37 @@ public class RagChatService {
         String prompt = "NGỮ CẢNH ĐÃ KIỂM CHỨNG:\n" + contextText
                 + (conversation.isBlank() ? "" : "\n\nHỘI THOẠI GẦN ĐÂY:\n" + conversation)
                 + "\n\nTIN NHẮN HIỆN TẠI CỦA NGƯỜI DÙNG:\n" + request.question().trim();
-        system = system + safetyInstruction(riskLevel);
+        system = system + safetyInstruction(riskLevel)
+                + (assessment == null ? "" : AssessmentReviewSupport.instruction(assessment));
         if (contexts.isEmpty()) {
             return new RagChatResponse(
-                    fallback(riskLevel, "Mình chưa tìm thấy nguồn đã được MindCare kiểm duyệt đủ phù hợp để trả lời chính xác câu hỏi này. Bạn có thể mô tả cụ thể hơn điều bạn đang muốn tìm hiểu không?"),
+                    fallback(riskLevel, assessment == null
+                            ? "Mình chưa tìm thấy nguồn đã được MindCare kiểm duyệt đủ phù hợp để trả lời chính xác câu hỏi này. Bạn có thể mô tả cụ thể hơn điều bạn đang muốn tìm hiểu không?"
+                            : AssessmentReviewSupport.unavailable(assessment)),
                     List.of(), safetyDirective(riskLevel));
         }
         String answer = geminiClient.generate(system, prompt);
-        if (riskLevel == CrisisRiskDetector.RiskLevel.NONE && isClarifyingQuestion(answer)) {
+        if (assessment == null && riskLevel == CrisisRiskDetector.RiskLevel.NONE && isClarifyingQuestion(answer)) {
             return new RagChatResponse(answer.trim(), List.of(), safetyDirective(riskLevel));
         }
         Set<Integer> citedNumbers = citedNumbers(answer);
-        if (!citationsAreValid(answer, citedNumbers, contexts.size())) {
+        if (!citationsAreValid(answer, citedNumbers, contexts.size())
+                || (assessment != null && !AssessmentReviewSupport.addressesResult(answer, assessment))) {
             answer = geminiClient.generate(system, prompt + """
 
                     YÊU CẦU SỬA CÂU TRẢ LỜI:
-                    Câu trả lời trước chưa có citation hợp lệ. Hãy viết lại và đặt [Nguồn N] ngay sau
-                    mỗi nhận định sức khỏe. Chỉ dùng số nguồn có trong NGỮ CẢNH.
+                    Câu trả lời trước thiếu căn cứ hoặc chưa bám đúng kết quả được hỏi. Hãy viết lại và đặt
+                    [Nguồn N] ngay sau mỗi nhận định sức khỏe. Chỉ dùng số nguồn có trong NGỮ CẢNH.
+                    Nếu có kết quả đánh giá cụ thể, phải nêu đúng tên bài và điểm hiển thị, giải thích ý nghĩa
+                    trước khi đề xuất hành động. Không chỉ trả lời bằng kiến thức tự chăm sóc chung.
                     """);
             citedNumbers = citedNumbers(answer);
         }
-        if (!citationsAreValid(answer, citedNumbers, contexts.size())) {
-            if (riskLevel == CrisisRiskDetector.RiskLevel.NONE) {
-                SimilarityResult source = contexts.get(0);
-                String excerpt = firstRelevantSentence(source.content(), request.question());
-                if (!excerpt.isBlank()) {
-                    return new RagChatResponse(
-                            "Theo tài liệu đã được MindCare kiểm duyệt: " + excerpt + " [Nguồn 1]",
-                            List.of(new RagChatResponse.Source(
-                                    1, source.id(), source.title(), source.sourceUrl(), source.similarity())),
-                            safetyDirective(riskLevel));
-                }
+        if (!citationsAreValid(answer, citedNumbers, contexts.size())
+                || (assessment != null && !AssessmentReviewSupport.addressesResult(answer, assessment))) {
+            if (assessment != null) {
+                return new RagChatResponse(AssessmentReviewSupport.unavailable(assessment),
+                        List.of(), safetyDirective(riskLevel));
             }
             return new RagChatResponse(
                     fallback(riskLevel, "Mình chưa thể tạo câu trả lời có đủ căn cứ kiểm chứng cho câu hỏi này. Vì an toàn, mình sẽ không đưa ra nhận định khi chưa có nguồn phù hợp."),
@@ -277,30 +282,6 @@ public class RagChatService {
         int end = Math.min(text.length(), Math.max(0, limit));
         if (end > 0 && end < text.length() && Character.isHighSurrogate(text.charAt(end - 1))) end--;
         return text.substring(0, end);
-    }
-
-    private String firstRelevantSentence(String content, String question) {
-        if (content == null || content.isBlank()) return "";
-        String normalized = content.strip().replaceAll("\\s+", " ");
-        List<String> sentences = java.util.Arrays.stream(normalized.split("(?<=[.!?])\\s+"))
-                .filter(sentence -> !sentence.isBlank()).toList();
-        if (sentences.isEmpty()) return clip(normalized, 500).strip();
-        Set<String> queryTerms = java.util.Arrays.stream(withoutDiacritics(question).split("[^a-z0-9]+"))
-                .filter(term -> term.length() > 1)
-                .collect(Collectors.toSet());
-        String mostRelevant = sentences.get(0);
-        int bestScore = 0;
-        for (String sentence : sentences) {
-            Set<String> sentenceTerms = java.util.Arrays.stream(withoutDiacritics(sentence).split("[^a-z0-9]+"))
-                    .filter(term -> term.length() > 1)
-                    .collect(Collectors.toSet());
-            int score = (int) sentenceTerms.stream().filter(queryTerms::contains).count();
-            if (score > bestScore) {
-                mostRelevant = sentence;
-                bestScore = score;
-            }
-        }
-        return mostRelevant;
     }
 
     private String fallback(CrisisRiskDetector.RiskLevel risk, String ordinary) {

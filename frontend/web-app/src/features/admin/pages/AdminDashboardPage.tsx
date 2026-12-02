@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -10,6 +11,8 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { adminApi } from "../api/admin.api";
+import { AdminPagination } from "../components/AdminPagination";
+import { ADMIN_PAGE_SIZE } from "../lib/pagination";
 
 const quickLinks = [
   { to: "/admin/users", label: "Quản lý người dùng", detail: "Tài khoản và phân quyền", icon: Users, tone: "blue" },
@@ -25,8 +28,9 @@ function formatTime(value: string) {
 }
 
 export function AdminDashboardPage() {
+  const [page, setPage] = useState(0);
   const stats = useQuery({ queryKey: ["admin-dashboard"], queryFn: adminApi.dashboard });
-  const audit = useQuery({ queryKey: ["admin-audit"], queryFn: () => adminApi.audit(0) });
+  const audit = useQuery({ queryKey: ["admin-audit", "ALL", page, ADMIN_PAGE_SIZE], queryFn: () => adminApi.audit(page) });
 
   const totalUsers = stats.data?.totalUsers ?? 0;
   const activeUsers = stats.data?.activeUsers ?? 0;
@@ -116,7 +120,7 @@ export function AdminDashboardPage() {
               <p className="py-6 text-sm text-slate-500">Chưa thể tải cập nhật. Hãy tải lại trang để thử lại.</p>
             ) : audit.data?.content.length ? (
               <div className="divide-y divide-slate-100">
-                {audit.data.content.slice(0, 4).map((log) => (
+                {audit.data.content.map((log) => (
                   <article className="flex gap-3 py-4" key={log.id}>
                     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500"><Activity className="size-4" /></span>
                     <div className="min-w-0 flex-1">
@@ -137,6 +141,7 @@ export function AdminDashboardPage() {
                 <p className="mt-1 text-xs text-slate-500">Các thao tác quản trị sẽ xuất hiện tại đây.</p>
               </div>
             )}
+            <AdminPagination label="hoạt động gần đây" page={page} totalPages={audit.data?.totalPages ?? page + 1} disabled={audit.isFetching} onPageChange={setPage} />
           </div>
         </div>
       </section>

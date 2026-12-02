@@ -95,8 +95,10 @@ public class ChatExecutionService {
     private String fingerprint(RagChatRequest request) {
         try {
             // Client history is ignored by conversation persistence and is intentionally excluded.
-            String canonical = mapper.writeValueAsString(java.util.Arrays.asList(
+            var fields = new java.util.ArrayList<Object>(java.util.Arrays.asList(
                     request.question(), request.topK(), request.conversationId()));
+            if (request.assessmentContext() != null) fields.add(request.assessmentContext());
+            String canonical = mapper.writeValueAsString(fields);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException impossible) {

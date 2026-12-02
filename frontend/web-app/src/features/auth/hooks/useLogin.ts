@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { tokenStorage, userStorage } from "@/shared/lib/storage";
 import { authApi } from "../api/auth.api";
+import { loginDestination } from "../lib/loginDestination";
 
 export function useLogin(returnTo?: string) {
   const navigate = useNavigate();
@@ -14,14 +15,7 @@ export function useLogin(returnTo?: string) {
       userStorage.set(session.user);
       queryClient.setQueryData(["current-user"], session.user);
 
-      const roleDestination =
-        session.user.role === "ROLE_ADMIN"
-          ? "/admin"
-          : "/";
-      const destination = returnTo?.startsWith("/") && !returnTo.startsWith("//")
-        ? returnTo
-        : roleDestination;
-      navigate(destination, { replace: true });
+      navigate(loginDestination(session.user.role, returnTo), { replace: true });
     },
   });
 }

@@ -10,4 +10,7 @@ import java.util.UUID;
 public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, UUID> {
     @EntityGraph(attributePaths = "admin")
     Page<AdminAuditLog> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    @EntityGraph(attributePaths = "admin")
+    Page<AdminAuditLog> findByTargetTypeOrderByCreatedAtDesc(String targetType, Pageable pageable);
 }
